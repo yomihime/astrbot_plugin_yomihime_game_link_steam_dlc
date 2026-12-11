@@ -408,6 +408,21 @@ class MaterialTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(updated["counters"]["image_requests"], 1)
 
+    async def test_cover_names_use_public_appid_on_supporting_core(self):
+        target = scope()
+        legacy_store = target.resources.store
+        labels = []
+
+        async def named_store(media, content, *, purpose, public_item_key, **kwargs):
+            labels.append((purpose, public_item_key))
+            return await legacy_store(media, content, **kwargs)
+
+        target.resources.store = named_store
+        target.resources.supports_resource_labels = True
+        result = await MaterialPreparer().prepare(target, ["1"])
+        self.assertIsNotNone(result["items"][0]["asset_id"])
+        self.assertEqual(labels, [("covers", "1")])
+
     async def test_conditional304_damage_heal_and_offline_stale(self):
         target, service = scope(), MaterialPreparer()
         first = await service.prepare(target, ["1"])

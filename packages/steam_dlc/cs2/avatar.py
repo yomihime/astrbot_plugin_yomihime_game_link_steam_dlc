@@ -20,6 +20,7 @@ from .._api_v2.storage import (
     CacheQuery,
     CacheVisibility,
 )
+from ..shared.resource_names import resource_labels
 
 PUBLIC = CacheVisibility.PUBLIC
 MAX_BYTES = 262144
@@ -127,6 +128,7 @@ async def avatar_asset(scope, url, *, platform="perfect"):
             visibility=PUBLIC,
             ttl_seconds=TTL,
             cache_class=ResourceCacheClass.RAW,
+            **resource_labels(scope.resources, "avatars"),
         )
         try:
             await scope.cache.put(

@@ -88,10 +88,12 @@ class AvatarTests(unittest.IsolatedAsyncioTestCase):
                 raise FileNotFoundError()
             return self.resources[asset_id]
 
-        async def store(media, content, **kwargs):
+        async def store(media, content, *, purpose, public_item_key, **kwargs):
             self.assertEqual(media, "image/png")
             self.assertEqual(kwargs["visibility"], ygl.CacheVisibility.PUBLIC)
             self.assertEqual(kwargs["cache_class"], ygl.ResourceCacheClass.RAW)
+            self.assertEqual(purpose, "avatars")
+            self.assertIsNone(public_item_key)
             # The harness retains the Host's actual decoder, rather than
             # accepting a PNG signature as proof of a valid image.
             try:
@@ -111,7 +113,9 @@ class AvatarTests(unittest.IsolatedAsyncioTestCase):
         self.scope = SimpleNamespace(
             http=SimpleNamespace(fetch=fetch),
             cache=SimpleNamespace(lookup=lookup, put=put),
-            resources=SimpleNamespace(store=store, read=read),
+            resources=SimpleNamespace(
+                store=store, read=read, supports_resource_labels=True
+            ),
             dependencies=SimpleNamespace(invoke=dependency),
         )
 

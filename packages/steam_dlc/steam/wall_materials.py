@@ -16,6 +16,7 @@ from .._api_v2.storage import (
     CacheQuery,
     CacheVisibility,
 )
+from ..shared.resource_names import resource_labels
 from .cache_validation import mutable_json
 from .normalization import app_id, literal
 from .queries import QueryFailure, _dimensions
@@ -493,6 +494,7 @@ class MaterialPreparer:
                         visibility=PUBLIC,
                         ttl_seconds=TTL,
                         cache_class=ResourceCacheClass.RAW,
+                        **resource_labels(scope.resources, "covers", target),
                     )
                 except ygl.ParameterError:
                     # Core performs the full decoder validation after this
