@@ -14,7 +14,7 @@ from packages.steam_dlc.steam.career import load_full
 from packages.steam_dlc.steam.jobs import JobHandler, SteamWallJob
 from packages.steam_dlc.steam.module import SteamModule
 from packages.steam_dlc.steam.queries import QueryFailure
-from packages.steam_dlc.steam.wall_materials import MaterialPreparer
+from packages.steam_dlc.steam.wall_media import MaterialPreparer
 
 
 class HandlerTests(unittest.IsolatedAsyncioTestCase):

@@ -19,7 +19,7 @@ from yomihime_game_link_sdk.subscriptions import (
     SubscriptionView,
 )
 
-from packages.steam_dlc.dota2.subscriptions import (
+from packages.steam_dlc.dota2.subs import (
     COMPOSER_ID,
     DotaMatchCollector,
     DotaMatchComposer,

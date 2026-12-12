@@ -20,7 +20,7 @@ from .._api_v2.storage import (
     CacheQuery,
     CacheVisibility,
 )
-from ..shared.resource_names import resource_labels
+from ..shared.names import resource_labels
 
 PUBLIC = CacheVisibility.PUBLIC
 MAX_BYTES = 262144

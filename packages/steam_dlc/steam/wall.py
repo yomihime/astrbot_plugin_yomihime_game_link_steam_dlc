@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from .normalization import app_id, literal
+from .normalize import app_id, literal
 
 VERSION = "steam-wall-v1"
 MAX_SAFE_LIMIT = 2**53 - 1

@@ -149,6 +149,35 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(all(caller is self.dlc for caller, _ in endpoint.calls))
 
+    async def test_static_requirements_read_once_for_300_steady_polls(self):
+        endpoint = Endpoint()
+        self.context.activate(endpoint)
+        original_read = Path.read_bytes
+        reads = []
+
+        def record_read(path):
+            if path.name == "yomihime.manifest.json":
+                reads.append(path)
+            return original_read(path)
+
+        with patch.object(Path, "read_bytes", record_read):
+            await self.dlc._reconcile()
+            await self.dlc._reconcile()
+            self.assertEqual(self.dlc.connection_state, "connected")
+            for _ in range(300):
+                await self.dlc._reconcile()
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(
+            sum(message["op"] == "describe" for _, message in endpoint.calls), 302
+        )
+        self.assertEqual(
+            sum(
+                "lease" in message and message["op"] == "status"
+                for _, message in endpoint.calls
+            ),
+            300,
+        )
+
     async def test_duplicate_events_one_pending_operation_and_nonblocking_callbacks(
         self,
     ):

@@ -3,7 +3,7 @@
 import json
 from collections.abc import Mapping, Sequence
 
-from .normalization import app_id
+from .normalize import app_id
 
 MAX_QUERY_VALUE_LENGTH = 512
 

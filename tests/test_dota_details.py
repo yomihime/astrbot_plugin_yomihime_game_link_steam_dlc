@@ -3,7 +3,7 @@
 import unittest
 
 from packages.steam_dlc.dota2.labels import mode_label, rank_label
-from packages.steam_dlc.dota2.normalization import normalize_match
+from packages.steam_dlc.dota2.normalize import normalize_match
 
 
 class TestDotaDetails(unittest.TestCase):

@@ -2,8 +2,8 @@
 
 import unittest
 
-from packages.steam_dlc.dota2.cache_validation import valid_projection
-from packages.steam_dlc.dota2.normalization import normalize_match, normalize_profile
+from packages.steam_dlc.dota2.cache import valid_projection
+from packages.steam_dlc.dota2.normalize import normalize_match, normalize_profile
 from packages.steam_dlc.shared.steam_ids import steam_id64_from_account
 
 

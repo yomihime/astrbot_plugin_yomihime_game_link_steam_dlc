@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from packages.steam_dlc.dota2.normalization import (
+from packages.steam_dlc.dota2.normalize import (
     normalize_match,
     normalize_profile,
     normalize_recent,

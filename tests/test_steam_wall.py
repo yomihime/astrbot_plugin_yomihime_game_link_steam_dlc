@@ -16,8 +16,8 @@ from packages.steam_dlc.steam.wall import (
     select,
     source_rows,
 )
-from packages.steam_dlc.steam.wall_materials import material_request, normalize_items
-from packages.steam_dlc.steam.wall_presentation import result as wall_result
+from packages.steam_dlc.steam.wall_media import material_request, normalize_items
+from packages.steam_dlc.steam.wall_view import result as wall_result
 
 
 def projection(rows):

@@ -48,12 +48,20 @@ def frozen_module(name):
 class FrozenRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         database_type = frozen_module("infrastructure.sqlite.database").SQLiteDatabase
-        repositories = frozen_module("infrastructure.sqlite.repositories_jobs")
+        legacy = (
+            Path(CORE_ROOT) / "infrastructure/sqlite/repositories_jobs.py"
+        ).is_file()
+        prefix = (
+            "infrastructure.sqlite.repositories_"
+            if legacy
+            else "infrastructure.sqlite."
+        )
+        repositories = frozen_module(prefix + "jobs")
         self.view = repositories.view
         self.temporary = tempfile.TemporaryDirectory()
         self.database = database_type(Path(self.temporary.name) / "jobs.sqlite3")
         self.repository = repositories.SQLiteJobRepository(self.database)
-        identities = frozen_module("infrastructure.sqlite.repositories_identity")
+        identities = frozen_module(prefix + "identity")
         principal = frozen_module("core.contracts.services").Principal
         await identities.SQLiteIdentityRepository(self.database).save_principal(
             principal("synthetic-owner", "synthetic-namespace", "synthetic-user")

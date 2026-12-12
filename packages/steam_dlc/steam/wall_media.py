@@ -16,9 +16,9 @@ from .._api_v2.storage import (
     CacheQuery,
     CacheVisibility,
 )
-from ..shared.resource_names import resource_labels
-from .cache_validation import mutable_json
-from .normalization import app_id, literal
+from ..shared.names import resource_labels
+from .cache import mutable_json
+from .normalize import app_id, literal
 from .queries import QueryFailure, _dimensions
 from .store_browse import batches as browse_batches
 

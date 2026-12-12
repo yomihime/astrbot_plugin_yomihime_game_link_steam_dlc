@@ -15,7 +15,7 @@ from yomihime_game_link_sdk.errors import (
 )
 from yomihime_game_link_sdk.storage import CacheEntry, CacheLookup, CacheLookupStatus
 
-from packages.steam_dlc.dota2.module import _load_projection
+from packages.steam_dlc.dota2.queries import load_projection
 
 
 class TestDotaBatchA(unittest.IsolatedAsyncioTestCase):
@@ -120,7 +120,7 @@ class TestDotaBatchA(unittest.IsolatedAsyncioTestCase):
 
             self.cache.lookup = fail
             with self.assertRaises(type(error)):
-                await _load_projection(self.scope, "stats", 123, 20, None)
+                await load_projection(self.scope, "stats", 123, 20, None)
 
     async def test_failed_refetch_leaves_bad_projection_a_miss(self):
         self.setup_sources()

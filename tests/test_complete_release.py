@@ -83,6 +83,20 @@ class CompleteDLCReleaseTests(unittest.TestCase):
                 (doc["schema"], doc["package_id"], doc["release"]),
                 ("ygl.release/2", "steam_dlc", "0.3.3"),
             )
+            repo = json.loads((ROOT / "release.json").read_bytes())
+            self.assertEqual(
+                repo["files"],
+                [row for row in doc["files"] if row["path"] != "BUILD.json"],
+            )
+            self.assertEqual(
+                (
+                    repo["schema"],
+                    repo["plugin_id"],
+                    repo["package_id"],
+                    repo["release"],
+                ),
+                (doc["schema"], doc["plugin_id"], doc["package_id"], doc["release"]),
+            )
             for row in doc["files"]:
                 content = archive.read(row["path"])
                 self.assertEqual(
