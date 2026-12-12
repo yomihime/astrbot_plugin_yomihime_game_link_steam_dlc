@@ -39,6 +39,7 @@ class SteamDLC(Star):
         self._request_id = None
         self._operation_id = None
         self._retiring = None
+        self._requirements = None
         self.connection_state = "waiting_core"
 
     async def initialize(self):
@@ -152,21 +153,27 @@ class SteamDLC(Star):
         features = described.get("features")
         if type(features) is list:
             self._supports_retire = RETIRE_FEATURE in features
-        manifest = json.loads(
-            (ROOT / "packages/steam_dlc/yomihime.manifest.json").read_bytes()
-        )
+        if self._requirements is None:
+            manifest = json.loads(
+                (ROOT / "packages/steam_dlc/yomihime.manifest.json").read_bytes()
+            )
+            self._requirements = (
+                manifest["module_contract"]["minimum_minor"],
+                frozenset(manifest["required_features"]),
+            )
+        minimum_minor, required_features = self._requirements
         if (
             type(contract) is not dict
             or type(contract.get("major")) is not int
             or contract["major"] != 2
             or type(contract.get("minor")) is not int
-            or contract["minor"] < manifest["module_contract"]["minimum_minor"]
+            or contract["minor"] < minimum_minor
             or type(features) is not list
             or any(type(item) is not str for item in features)
         ):
             self.connection_state = "incompatible_core"
             return self.RETRY_INTERVAL
-        if not set(manifest["required_features"]) <= set(features):
+        if not required_features.issubset(features):
             self.connection_state = "missing_feature"
             return self.RETRY_INTERVAL
         if self._core_epoch is not None and epoch != self._core_epoch:

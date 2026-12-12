@@ -13,8 +13,6 @@ from pathlib import Path
 
 from build_release import ROOT, source_bytes
 
-MODULES = {"steam": "Steam", "dota2": "Dota2", "cs2": "CS2", "deadlock": "Deadlock"}
-
 
 def synchronize(root=ROOT, *, check=False):
     root = Path(root).resolve(strict=True)
@@ -23,8 +21,9 @@ def synchronize(root=ROOT, *, check=False):
     path = package / "yomihime.manifest.json"
     manifest_bytes = source_bytes(path, root)
     manifest = json.loads(manifest_bytes)
-    if {module["module_id"] for module in manifest["modules"]} != set(MODULES):
-        raise ValueError("expected exactly four DLC modules")
+    order = manifest["module_order"]
+    if sorted(order) != sorted(module["module_id"] for module in manifest["modules"]):
+        raise ValueError("page modules differ from the declared module order")
     drift, writes = [], []
     for module in manifest["modules"]:
         module_id = module["module_id"]

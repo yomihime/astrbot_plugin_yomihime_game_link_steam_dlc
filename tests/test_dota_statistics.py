@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from packages.steam_dlc.dota2.normalization import normalize_recent
+from packages.steam_dlc.dota2.normalize import normalize_recent
 from packages.steam_dlc.dota2.statistics import project_stats
 
 

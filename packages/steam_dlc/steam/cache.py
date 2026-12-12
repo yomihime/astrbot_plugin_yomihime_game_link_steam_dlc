@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from math import isfinite
 
-from .normalization import (
+from .normalize import (
     VERSION,
     app_id,
     availability,

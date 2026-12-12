@@ -17,7 +17,7 @@ from test_frozen_core_consumers import AVAILABLE, ROOT
 from yomihime_game_link_sdk import cards
 
 from packages.steam_dlc.cs2.module import Factory, _result
-from packages.steam_dlc.cs2.normalization import normalize_profile
+from packages.steam_dlc.cs2.normalize import normalize_profile
 
 if AVAILABLE:
     from ygl_test_subject.adapters.astrbot.web_public import (

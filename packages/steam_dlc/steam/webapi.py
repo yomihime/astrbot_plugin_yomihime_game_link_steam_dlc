@@ -9,7 +9,7 @@ from collections.abc import Mapping
 
 from .._api_v2 import HttpRequest
 from ..shared.steam_ids import parse_steam_id
-from .normalization import app_id, availability, integer, literal
+from .normalize import app_id, availability, integer, literal
 
 _PATHS = {
     "profile": "/ISteamUser/GetPlayerSummaries/v2/",

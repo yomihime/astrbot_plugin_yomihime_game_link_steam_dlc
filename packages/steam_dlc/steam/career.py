@@ -14,8 +14,8 @@ from .._api_v2.storage import (
     CacheVisibility,
 )
 from . import webapi
-from .cache_validation import mutable_json
-from .normalization import avatar_source, literal
+from .cache import mutable_json
+from .normalize import avatar_source, literal
 from .queries import QueryFailure, _header, validate_final_url
 
 ANCHORS = {

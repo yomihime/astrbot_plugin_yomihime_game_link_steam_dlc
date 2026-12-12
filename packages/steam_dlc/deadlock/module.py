@@ -13,7 +13,6 @@ from .. import _api_v2 as ygl
 from .._api_v2 import cards
 from .._api_v2.contexts import InvocationOrigin
 from .._api_v2.declarations import CapabilityReference
-from .._api_v2.display import FieldsBlock
 from .._api_v2.errors import (
     AccessDenied,
     CacheUnavailable,
@@ -28,11 +27,12 @@ from .._api_v2.storage import (
     CacheQuery,
     CacheVisibility,
 )
+from ..shared.identity import parse_steam_identity
 from ..shared.output import failure, success
-from ..shared.steam_ids import account_id32, parse_dota_account, parse_steam_id
-from . import normalization as norm
-from .cache_validation import valid_projection
-from .presentation import result
+from ..shared.steam_ids import parse_dota_account
+from . import normalize as norm
+from .cache import valid_projection
+from .display import result
 
 SOURCE = "deadlock_api"
 VERSION = 1
@@ -293,44 +293,12 @@ async def identity(services, context):
                 ygl.ErrorCode.UNBOUND, "请先执行 /ygl steam bind 绑定账号。"
             )
         raise QueryFailure(ygl.ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务不可用。")
-    doc = response.document
-    if (
-        response.model_facts is not None
-        or response.privacy is not ygl.Privacy.PRIVATE
-        or doc is None
-        or doc.privacy is not ygl.Privacy.PRIVATE
-    ):
-        raise QueryFailure(
-            ygl.ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务返回无效身份。"
-        )
-    blocks = [b for b in doc.ordered_blocks if isinstance(b, FieldsBlock)]
-    if len(blocks) != 1 or set(blocks[0].fields) != {"identity"}:
-        raise QueryFailure(ygl.ErrorCode.MODULE_UNAVAILABLE, "Steam 身份校验失败。")
-    row = blocks[0].fields["identity"]
     try:
-        if not isinstance(row, Mapping) or set(row) != {
-            "steam_id64",
-            "account_id32",
-            "binding_revision",
-            "association",
-        }:
-            raise ValueError
-        sid = parse_steam_id(row["steam_id64"])
-        account = row["account_id32"]
-        if (
-            type(account) is not int
-            or account != account_id32(sid)
-            or type(row["binding_revision"]) is not int
-            or row["binding_revision"] < 0
-            or not isinstance(row["association"], str)
-            or len(row["association"]) > 32
-        ):
-            raise ValueError
-    except (ValueError, TypeError, KeyError):
+        return parse_steam_identity(response).account_id32
+    except ValueError:
         raise QueryFailure(
             ygl.ErrorCode.MODULE_UNAVAILABLE, "Steam 身份校验失败。"
         ) from None
-    return account
 
 
 async def fetch(scope, path, query=()):

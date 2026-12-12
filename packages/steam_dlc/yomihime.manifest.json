@@ -1806,7 +1806,7 @@
         },
         {
           "path": "pages/dota2/entry.js",
-          "sha256": "c9c73fb2f39612642d24cdbdeb066157e1e5ebc76190867a99a01d1d61e74724"
+          "sha256": "ef2eefbff2ddde8529846882f7c14ea1d0607e2076d91270949f19c541161a2b"
         },
         {
           "path": "pages/dota2/style.css",
@@ -2503,7 +2503,7 @@
         },
         {
           "path": "pages/cs2/entry.js",
-          "sha256": "74189b38d9fb54b7230b46a20157f0524b5bb15a1a339fed6e1b6fea07f3461c"
+          "sha256": "aca0c9144d818f527f5d5c66ee51a69f58fa07b09ea9043495aabe984b343129"
         },
         {
           "path": "pages/cs2/style.css",
@@ -3020,7 +3020,7 @@
         },
         {
           "path": "pages/deadlock/entry.js",
-          "sha256": "3dd0d6ed7beeed02f2716c980505c11729f5707e1cd26bb3d67506354d3e85b4"
+          "sha256": "526d454d99dbf1db5555e20db542d769b0e46d2312b180795a70b6c2bbd61a74"
         },
         {
           "path": "pages/deadlock/style.css",

@@ -8,7 +8,8 @@ from pathlib import Path
 
 CORE = Path(
     os.environ.get(
-        "YGL_CORE_ROOT", Path(__file__).resolve().parents[2] / "ff14-news-cloud"
+        "YGL_CORE_ROOT",
+        Path(__file__).resolve().parents[2] / "astrbot_plugin_yomihime_game_link",
     )
 ).resolve()
 spec = importlib.util.spec_from_file_location(

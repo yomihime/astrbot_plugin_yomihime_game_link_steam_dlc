@@ -6,7 +6,7 @@ from collections.abc import Mapping
 import yomihime_game_link_sdk as ygl
 
 from packages.steam_dlc.cs2.module import _result
-from packages.steam_dlc.cs2.normalization import (
+from packages.steam_dlc.cs2.normalize import (
     normalize_match,
     normalize_profile,
     normalize_recent,
