@@ -7,8 +7,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "bee5b30eced0895016fac05d82b94c3c07945c1e8b632eb47398ded3eba6f94a",
-      "size": 17402
+      "sha256": "6abf3dbb416364ad93e243185f4343633790f94efe9f97da1af2e57d7b478589",
+      "size": 17410
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -27,12 +27,12 @@
     },
     {
       "path": "main.py",
-      "sha256": "5b9e4f1c6774a383f3ccf31d0f885c9723a5509eda065747d539048ed685ac00",
+      "sha256": "f8daec825c4b2bd2b0a001c6946b423082b02ec3bbf03e2967f9327e03268433",
       "size": 13370
     },
     {
       "path": "metadata.yaml",
-      "sha256": "26a7b1e047d37c64699f334162912d3eee4be8044c6e66aab33158dd59ced624",
+      "sha256": "5bfeb1f0cbf8cf2b6ffd4067368f8453c9755d9b9abacee761bd34a1f993e244",
       "size": 436
     },
     {
@@ -347,7 +347,7 @@
     },
     {
       "path": "packages/steam_dlc/yomihime.manifest.json",
-      "sha256": "e7af77d0d5ce0ad497d3060709f81f286a90ec7c2e9e840dd39c9b88b1868c47",
+      "sha256": "340d498771ead8035853b6a55848e71bed7b4995548003c0bcead3bb56592d4d",
       "size": 96461
     },
     {
@@ -367,11 +367,11 @@
     }
   ],
   "package_id": "steam_dlc",
-  "payload_digest": "0b14788b79edb98a57fc528b352bfa9eb2e7a51805dc62e644456952f7b01e88",
+  "payload_digest": "0439ce0873871ca1a937347d811980369bddd5dbb779c6c2e22500653ca72fc6",
   "plugin_id": {
     "author": "yomihime",
     "name": "astrbot_plugin_yomihime_game_link_steam_dlc"
   },
-  "release": "0.3.3",
+  "release": "0.3.4",
   "schema": "ygl.release/2"
 }

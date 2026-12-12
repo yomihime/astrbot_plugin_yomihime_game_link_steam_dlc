@@ -81,7 +81,7 @@ class CompleteDLCReleaseTests(unittest.TestCase):
             )
             self.assertEqual(
                 (doc["schema"], doc["package_id"], doc["release"]),
-                ("ygl.release/2", "steam_dlc", "0.3.3"),
+                ("ygl.release/2", "steam_dlc", "0.3.4"),
             )
             repo = json.loads((ROOT / "release.json").read_bytes())
             self.assertEqual(
