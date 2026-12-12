@@ -49,12 +49,6 @@ QUERY_TOOLS = {
     },
 }
 MODEL_TOOL_NAMES = {module_id: f"steam_dlc_{module_id}" for module_id in QUERY_TOOLS}
-MODEL_TOOL_DESCRIPTIONS = {
-    "steam": "查询 Steam 商店、应用详情、公开玩家资料、近期游戏、游戏样本、游戏生涯拼图与公开愿望单。",
-    "dota2": "查询 Dota 2 玩家资料、近期比赛、统计、单场详情与比赛分析。",
-    "cs2": "查询 CS2 完美、官匹与 5E 的玩家资料、近期比赛、统计和单场详情。",
-    "deadlock": "查询 Deadlock 社区公开玩家资料、近期比赛、统计和单场详情。",
-}
 ROOT_FILES = (
     "logo.png",
     "__init__.py",
@@ -281,7 +275,8 @@ def validate_query_tools(module):
     actual_actions = {tool["name"]: tool.get("action") for tool in tools}
     if (
         model_tool_name != MODEL_TOOL_NAMES[module_id]
-        or model_tool_description != MODEL_TOOL_DESCRIPTIONS[module_id]
+        or not isinstance(model_tool_description, str)
+        or not model_tool_description.strip()
         or actual_actions != expected_actions
         or len(set(actual_actions.values())) != len(actual_actions)
     ):

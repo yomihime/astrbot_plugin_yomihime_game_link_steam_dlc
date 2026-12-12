@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime
 
-from . import normalization as norm
+from . import normalize as norm
 
 SCOPE = "recorded public community data; bounded window; completeness unknown"
 MISSING = "null=unknown/not supplied; zero preserved when actually reported"

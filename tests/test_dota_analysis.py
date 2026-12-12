@@ -22,7 +22,7 @@ from packages.steam_dlc.dota2.analysis import (
     plain,
     select_focus,
 )
-from packages.steam_dlc.dota2.subscriptions import DotaMatchComposer, DotaMatchProjector
+from packages.steam_dlc.dota2.subs import DotaMatchComposer, DotaMatchProjector
 
 
 def detailed():

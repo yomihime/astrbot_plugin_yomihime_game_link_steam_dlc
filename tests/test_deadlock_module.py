@@ -13,7 +13,7 @@ from yomihime_game_link_sdk.errors import (
 from yomihime_game_link_sdk.services import HttpResponse
 from yomihime_game_link_sdk.storage import CacheLookupStatus
 
-from packages.steam_dlc.deadlock import normalization as norm
+from packages.steam_dlc.deadlock import normalize as norm
 from packages.steam_dlc.deadlock.module import Module, avatar_asset, load, valid_cached
 
 

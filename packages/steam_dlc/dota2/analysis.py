@@ -14,7 +14,7 @@ from .._api_v2.results import (
     ResultStatus,
 )
 from ..shared.steam_ids import parse_dota_account
-from .normalization import _bounded_text, _int, normalize_match
+from .normalize import _bounded_text, _int, normalize_match
 
 VERSION = 1
 MAX_RESPONSE_BYTES = 4_000_000

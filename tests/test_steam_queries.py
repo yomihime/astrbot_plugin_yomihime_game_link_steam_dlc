@@ -15,7 +15,7 @@ import yomihime_game_link_sdk as ygl
 from yomihime_game_link_sdk.errors import CacheUnavailable
 from yomihime_game_link_sdk.storage import CacheLookup, CacheLookupStatus
 
-from packages.steam_dlc.steam import normalization as norm
+from packages.steam_dlc.steam import normalize as norm
 from packages.steam_dlc.steam import queries, webapi
 from packages.steam_dlc.steam.module import Factory
 

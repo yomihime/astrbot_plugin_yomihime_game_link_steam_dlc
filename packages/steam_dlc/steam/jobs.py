@@ -15,7 +15,7 @@ from ..shared.output import failure
 from .career import grid_spec, load_full, preflight
 from .queries import QueryFailure, load
 from .wall import options, select, source_rows
-from .wall_presentation import result
+from .wall_view import result
 
 BATCH_SIZE = 128
 

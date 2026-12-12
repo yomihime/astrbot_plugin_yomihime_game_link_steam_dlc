@@ -20,7 +20,7 @@ from .contracts import (
     recent_request,
     season_value,
 )
-from .normalization import (
+from .normalize import (
     normalize_match,
     normalize_profile,
     normalize_recent,

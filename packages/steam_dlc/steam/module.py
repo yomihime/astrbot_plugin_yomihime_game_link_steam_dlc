@@ -11,12 +11,12 @@ from ..shared.steam_ids import (
     parse_steam_id,
     steam_id64_from_account,
 )
+from .display import result as query_result
 from .jobs import JobHandler, SteamWallJob
-from .normalization import app_id
-from .presentation import result as query_result
+from .normalize import app_id
 from .queries import QueryFailure, image, load
 from .wall import CacheStatusHandler, MaterialsHandler
-from .wall_materials import MaterialPreparer
+from .wall_media import MaterialPreparer
 from .wishlist import WishlistHandler
 
 _PRIVATE = ygl.Privacy.PRIVATE

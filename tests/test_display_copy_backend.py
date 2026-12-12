@@ -5,11 +5,11 @@ import unittest
 from types import SimpleNamespace
 
 from packages.steam_dlc.cs2.module import _display_label, _lines
-from packages.steam_dlc.deadlock.normalization import profile
-from packages.steam_dlc.deadlock.presentation import label_for
-from packages.steam_dlc.deadlock.presentation import result as deadlock_result
+from packages.steam_dlc.deadlock.display import label_for
+from packages.steam_dlc.deadlock.display import result as deadlock_result
+from packages.steam_dlc.deadlock.normalize import profile
+from packages.steam_dlc.steam.display import _boolean, _label, result
 from packages.steam_dlc.steam.jobs import _feedback
-from packages.steam_dlc.steam.presentation import _boolean, _label, result
 
 
 class BackendDisplayCopyTests(unittest.TestCase):

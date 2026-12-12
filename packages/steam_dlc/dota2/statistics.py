@@ -6,7 +6,7 @@ from typing import Any
 
 from ..shared.contracts import RecentMatch
 from .labels import known_mode
-from .normalization import normalize_recent
+from .normalize import normalize_recent
 
 
 def _rate(wins: int, losses: int) -> float | None:

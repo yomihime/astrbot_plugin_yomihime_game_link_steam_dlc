@@ -15,8 +15,8 @@ from .._api_v2.storage import (
     CacheQuery,
     CacheVisibility,
 )
-from .cache_validation import mutable_json, valid_projection
-from .normalization import (
+from .cache import mutable_json, valid_projection
+from .normalize import (
     VERSION,
     avatar_source,
     normalize_app,

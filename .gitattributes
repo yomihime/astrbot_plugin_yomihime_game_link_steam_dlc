@@ -1,2 +1,18 @@
 # Release source hashes use the exact reviewed bytes on every platform.
 * -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+
+# GitHub repository links unpack the same runtime tree as a release upload.
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.github export-ignore
+/CHANGELOG.md export-ignore
+/docs export-ignore
+/scripts export-ignore
+/tests export-ignore
+/package-lock.json export-ignore
+/package.json export-ignore
+/pyproject.toml export-ignore
+/packages/steam_dlc/pages/src export-ignore
+/packages/steam_dlc/pages/entry.js export-ignore
+/packages/steam_dlc/pages/style.css export-ignore
+/packages/steam_dlc/*/README.md export-ignore

@@ -14,7 +14,7 @@ from yomihime_game_link_sdk.storage import (
     CacheVisibility,
 )
 
-from packages.steam_dlc.steam.wall_materials import MaterialPreparer
+from packages.steam_dlc.steam.wall_media import MaterialPreparer
 
 
 def freeze(value):
@@ -267,7 +267,7 @@ class MaterialTests(unittest.IsolatedAsyncioTestCase):
         from test_steam_wall import projection, row
 
         from packages.steam_dlc.steam.wall import select
-        from packages.steam_dlc.steam.wall_presentation import result
+        from packages.steam_dlc.steam.wall_view import result
 
         target, service = scope(), MaterialPreparer()
         original_fetch, original_store = target.http.fetch, target.resources.store

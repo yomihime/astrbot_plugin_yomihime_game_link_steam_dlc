@@ -14,8 +14,8 @@ from .._api_v2.storage import (
     CacheVisibility,
 )
 from ..shared.output import failure
-from .cache_validation import mutable_json
-from .normalization import app_id, literal
+from .cache import mutable_json
+from .normalize import app_id, literal
 from .queries import QueryFailure, fetch
 from .store_browse import batches as browse_batches
 from .store_browse import input_json as browse_input_json

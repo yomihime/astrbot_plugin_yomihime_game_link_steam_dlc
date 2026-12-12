@@ -1,12 +1,12 @@
 # 如月怜的游戏连结：Steam DLC
 
-Steam DLC 是游戏连结的 AstrBot 扩展，提供 Steam 账号绑定、商店和游戏库查询、游戏生涯拼图、Dota 2 比赛订阅，以及 CS2 和 Deadlock 查询。各功能的数据来源和验证范围见[支持矩阵](docs/support-matrix.md)。
+Steam DLC 是游戏连结的 AstrBot 扩展，提供 Steam 账号绑定、商店和游戏库查询、游戏生涯拼图、Dota 2 比赛订阅，以及 CS2 和 Deadlock 查询。各功能的数据来源和验证范围见[支持矩阵](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc/blob/main/docs/support-matrix.md)。
 
 ## 安装与凭据
 
-在 AstrBot 的插件管理中分别上传并启用游戏连结 Core 和 Steam DLC 的完整 ZIP。两个插件可按任意顺序安装。Core 就绪且通过兼容性检查后，Steam DLC 会自动接入。
+先安装并启用[游戏连结 Core](https://github.com/yomihime/astrbot_plugin_yomihime_game_link)。在 AstrBot 插件管理中，可粘贴本插件的 [GitHub 仓库链接](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc)，或上传 [Releases](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc/releases) 对应版本的插件 ZIP。市场收录后也可在市场安装，宿主可使用版本附件或仓库地址。仓库版可从包含根发行清单的修订开始安装；v0.3.3 及此前的仓库源码请使用对应版本附件。如果安装器使用完整 Git clone 并保留开发文件，使用 Core ≥0.2.13，或在旧 Core 上上传同一版本 ZIP。
 
-更新时在同一入口上传新版本。如果 AstrBot 插件市场提供完整 ZIP，也可从市场更新。普通安装无需额外批准。兼容更新保留配置和数据，无需重启 AstrBot。Core 更新完成后，Steam DLC 会自动重新接入。
+标准安装包要求支持普通插件发行清单的 Core ≥0.2.8，启用时还会协商实际协议和功能。能管理插件依赖的宿主按依赖顺序启用。旧宿主若先安装 DLC，它会等待 Core 就绪。通过同一入口覆盖更新即可，Core 重载后 DLC 会重新接入。
 
 更新前请备份配置、数据库和现有密钥。新出现的兼容问题可在游戏连结的模块管理中检查扩展状态。游戏账号绑定、凭据、查询与订阅继续按各模块的权限规则使用。
 
@@ -54,7 +54,7 @@ Steam DLC 是游戏连结的 AstrBot 扩展，提供 Steam 账号绑定、商店
 | `steam_dlc_cs2` | `profile` → `steam_dlc_cs2_profile`；`recent` → `steam_dlc_cs2_recent`；`stats` → `steam_dlc_cs2_stats`；`last` → `steam_dlc_cs2_last`；`match` → `steam_dlc_cs2_match` |
 | `steam_dlc_deadlock` | `profile` → `steam_dlc_deadlock_profile`；`recent` → `steam_dlc_deadlock_recent`；`stats` → `steam_dlc_deadlock_stats`；`last` → `steam_dlc_deadlock_last`；`match` → `steam_dlc_deadlock_match` |
 
-旧工具名不再作为同模块的第二套模型入口，但继续作为逐 action 的 persona、插件/子 agent 过滤及 Host 权限身份；迁移不会把原来只允许一个查询的配置扩大为整个模块。主请求按当前 Host event 与权限生成聚合 `FunctionTool`：完整选择保留全部获准 action，legacy 子集仅保留对应 action。Host handoff 的 `tools=None` 或显式新 parent 路径沿用原生 full 对象；合法真实 `Context`/event 对当前对象的直接 Python 调用沿用 Host 基线，构造 SDK 对象或伪造上下文不能取得调用权。命令、页面、候选续接、内部 capability 和结果语义不因入口聚合而改变。完整声明合同见[模型工具迁移说明](docs/model-tools.md)。
+旧工具名不再作为同模块的第二套模型入口，但继续作为逐 action 的 persona、插件/子 agent 过滤及 Host 权限身份；迁移不会把原来只允许一个查询的配置扩大为整个模块。主请求按当前 Host event 与权限生成聚合 `FunctionTool`：完整选择保留全部获准 action，legacy 子集仅保留对应 action。Host handoff 的 `tools=None` 或显式新 parent 路径沿用原生 full 对象；合法真实 `Context`/event 对当前对象的直接 Python 调用沿用 Host 基线，构造 SDK 对象或伪造上下文不能取得调用权。命令、页面、候选续接、内部 capability 和结果语义不因入口聚合而改变。完整声明合同见[模型工具迁移说明](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc/blob/main/docs/model-tools.md)。
 
 ## 生涯拼图与缓存
 
@@ -82,11 +82,11 @@ Steam DLC 是游戏连结的 AstrBot 扩展，提供 Steam 账号绑定、商店
 
 默认启用订阅、轮询300秒、OpenDota RPH100、模型短评关闭。每个唯一玩家每5分钟轮询约需12次列表请求/小时；8个唯一玩家约96次，尚未计比赛详情、手动查询与重试。这是预算示例，不是吞吐保证或硬上限；跨群同玩家共享采集。间隔可选60/300/900/3600/21600/43200/86400秒。RPH 是本机同源滚动60分钟的实际尝试，手动、模型、后台共用，重试计数、缓存命中不计；RPM 与429冷却同时生效并跨重启保留。空值恢复默认，0不代表无限。页面显示额度和恢复时间；CRUD 使用上述可信命令，不伪造 Web 聊天身份。
 
-可选短评在持久化事件后、发送前调用 Host 模型，隔离会话、无历史/工具，严格超时；失败照常发送确定性事实战报。不@玩家、不解析 Demo、不保证绝对 exactly-once；发送结果不明保持 UNKNOWN，不自动重发。详见 [Dota 合同](packages/steam_dlc/dota2/README.md)。
+可选短评在持久化事件后、发送前调用 Host 模型，隔离会话、无历史/工具，严格超时；失败照常发送确定性事实战报。不@玩家、不解析 Demo、不保证绝对 exactly-once；发送结果不明保持 UNKNOWN，不自动重发。详见 [Dota 合同](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc/blob/main/packages/steam_dlc/dota2/README.md)。
 
 ## CS2 与页面
 
-CS2 以 CS2UID 为行为和接口参考，退休旧 Leetify 主方案。perfect、official、5e 分别保留 provider、platform、来源ID、赛季、时间、覆盖与缺项。official 是完美收录的官匹，不能覆盖所有 Valve 历史。5E及官匹的单场能力在来源只提供近期摘要时明确显示 summary/partial，不伪造完整技术指标；实际接口字段和可用性需真实凭据验证。详见 [CS2 来源合同](packages/steam_dlc/cs2/README.md)。
+CS2 以 CS2UID 为行为和接口参考，退休旧 Leetify 主方案。perfect、official、5e 分别保留 provider、platform、来源ID、赛季、时间、覆盖与缺项。official 是完美收录的官匹，不能覆盖所有 Valve 历史。5E及官匹的单场能力在来源只提供近期摘要时明确显示 summary/partial，不伪造完整技术指标；实际接口字段和可用性需真实凭据验证。详见 [CS2 来源合同](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc/blob/main/packages/steam_dlc/cs2/README.md)。
 
 页面复用 Core `@game-link/ui`、主题与生命周期，包含普通设置、受控凭据、CS2查询和Steam拼图下载。普通草稿按 scope 隔离，Token不留草稿；CAS冲突先重读，未知写入不自动重试，旧响应不覆盖新状态。桌面和390px移动视口模拟、真实手机、扫码与线上来源是不同验收层。
 
@@ -107,13 +107,14 @@ Steam、Dota 2、CS2 与 Deadlock 的手绘 SVG 通过现有 `display.logo_resou
 
 ## 构建与边界
 
-所有业务仅使用公开 SDK；Core 不含游戏协议。SDK仅由 Core提供。正式许可与行为参考见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，架构与来源见 [architecture.md](docs/architecture.md)、[providers.md](docs/providers.md)。
+所有业务仅使用公开 SDK；Core 不含游戏协议。SDK仅由 Core提供。正式许可与行为参考见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，架构与来源见 [architecture.md](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc/blob/main/docs/architecture.md)、[providers.md](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc/blob/main/docs/providers.md)。
 
 ```powershell
 npm ci --ignore-scripts
 npm run build:pages
 python scripts/sync_page_resources.py
-python -m unittest discover -s tests -v
+python scripts/repo_release.py
+python scripts/check_offline.py
 npm run test:pages
 ruff check main.py packages tests scripts
 ruff format --check main.py packages tests scripts
@@ -123,6 +124,6 @@ python scripts/build_release.py
 
 构建页面时可通过 `YGL_CORE_ROOT` 指定兼容 Core 的前端开发依赖。页面资源同步后，`python scripts/build_release.py` 独立生成完整 DLC ZIP 和 `SHA256SUMS`，无需 Core checkout 或全局 SDK。开发时可用 `--allow-dirty` 生成本地候选，`BUILD.json` 记录源码提交、工作树状态及输入文件摘要。
 
-完整 ZIP 包含 AstrBot 插件入口、`ygl-plugin.json`、`release.json`、模块源码与 manifest、声明的页面和图标、来源策略及许可证。市场 `download_url` 应指向这个完整 ZIP，GitHub 自动生成的源码归档不能用于安装。
+完整 ZIP 包含 AstrBot 插件入口、`ygl-plugin.json`、`release.json`、模块源码与 manifest、声明的页面和图标、来源策略及许可证。GitHub 仓库导出随附独立的根 `release.json`，覆盖相同运行文件。正式 ZIP 另附构建来源 `BUILD.json`。更新运行文件后执行 `python scripts/repo_release.py` 并提交生成的清单，CI 以 `--check-archive` 校验导出。
 
 旧签名发布格式仍可用 `--test-signing` 或 `--signing-key` 显式构建。仅这些旧格式包使用 `--channel`、`--sequence` 和 `release.sig.json`，并沿用旧 Core 准入规则。`--test-signing` 仅用于生成预览格式的本地测试包。

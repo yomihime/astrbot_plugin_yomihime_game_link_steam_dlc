@@ -39,7 +39,7 @@ export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // CI checks out the paired Core separately; local development keeps its worktree.
 // Relative environment paths are rooted at this repository, independent of cwd.
 export const defaultCore = resolve(root, process.env.YGL_CORE_ROOT || 'worktrees/game-link-dlc-support');
-export const modules = ['steam', 'dota2', 'cs2', 'deadlock'];
+export const modules = manifest.module_order;
 export const externalModules = ['vue', 'naive-ui', '@game-link/ui'];
 
 export function presentationPath(moduleId) {

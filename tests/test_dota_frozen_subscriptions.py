@@ -43,7 +43,7 @@ from yomihime_game_link_sdk.subscriptions import (
     SubscriptionRequest,
 )
 
-from packages.steam_dlc.dota2.subscriptions import (
+from packages.steam_dlc.dota2.subs import (
     COLLECTOR_ID,
     COMPOSER_ID,
     TYPE_ID,
@@ -80,14 +80,29 @@ from ygl_test_subject.core.lifecycle import LifecycleController  # noqa: E402
 from ygl_test_subject.core.ports import CollectionRunRequest  # noqa: E402
 from ygl_test_subject.core.registry import Registry  # noqa: E402
 from ygl_test_subject.infrastructure.sqlite.database import SQLiteDatabase  # noqa: E402
-from ygl_test_subject.infrastructure.sqlite.repositories_subscriptions import (  # noqa: E402
-    SQLiteDeliveryRepository,
-    SQLiteDigestWindowRepository,
-    SQLiteSchedulerRepository,
-    SQLiteSubscriptionJobRepository,
-    SQLiteSubscriptionLifecycleRepository,
-    SQLiteSubscriptionStore,
-)
+
+if (Path(CORE_ROOT) / "infrastructure/sqlite/repositories_subscriptions.py").is_file():
+    from ygl_test_subject.infrastructure.sqlite.repositories_subscriptions import (  # noqa: E402
+        SQLiteDeliveryRepository,
+        SQLiteDigestWindowRepository,
+        SQLiteSchedulerRepository,
+        SQLiteSubscriptionJobRepository,
+        SQLiteSubscriptionLifecycleRepository,
+        SQLiteSubscriptionStore,
+    )
+else:
+    from ygl_test_subject.infrastructure.sqlite.delivery import SQLiteDeliveryRepository
+    from ygl_test_subject.infrastructure.sqlite.digest import (
+        SQLiteDigestWindowRepository,
+    )
+    from ygl_test_subject.infrastructure.sqlite.schedule import (
+        SQLiteSchedulerRepository,
+    )
+    from ygl_test_subject.infrastructure.sqlite.subscriptions import (
+        SQLiteSubscriptionJobRepository,
+        SQLiteSubscriptionLifecycleRepository,
+        SQLiteSubscriptionStore,
+    )
 from ygl_test_subject.services.subscriptions import (  # noqa: E402
     SubscriptionOperationsService,
 )

@@ -38,13 +38,7 @@ jobs:
       - name: Verify offline behavior and boundaries
         run: |
           echo '/.ci-core/' >> .git/info/exclude
-          python - <<'PY'
-          import runpy
-          import unittest
-
-          runpy.run_path("tests/conftest.py")
-          unittest.main(module=None, argv=["unittest", "discover", "-s", "tests", "-v"])
-          PY
+          python scripts/check_offline.py
           ruff check main.py packages tests scripts
           ruff format --check main.py packages tests scripts
           mypy packages/steam_dlc
@@ -65,6 +59,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13.9"
+      - name: Check installable GitHub repository archive
+        run: python scripts/repo_release.py --check-archive
       - name: Build ordinary AstrBot plugin ZIP
         run: python scripts/build_release.py
       - uses: actions/upload-artifact@v4

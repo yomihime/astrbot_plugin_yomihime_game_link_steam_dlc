@@ -16,7 +16,7 @@ from packages.steam_dlc.cs2.contracts import (
     recent_request,
     season_value,
 )
-from packages.steam_dlc.cs2.normalization import (
+from packages.steam_dlc.cs2.normalize import (
     normalize_match,
     normalize_profile,
     normalize_recent,

@@ -29,7 +29,7 @@ def invocation(capability="profile", origin=InvocationOrigin.COMMAND, **kwargs):
     )
 
 
-def identity_result(player=PLAYER):
+def identity_result(player=PLAYER, association="self_asserted"):
     return ygl.CapabilityResult(
         "identity",
         ygl.ResultStatus.SUCCESS,
@@ -43,7 +43,7 @@ def identity_result(player=PLAYER):
                             "steam_id64": player,
                             "account_id32": 123,
                             "binding_revision": 7,
-                            "association": "self_asserted",
+                            "association": association,
                         }
                     }
                 ),
@@ -201,6 +201,12 @@ class ModuleTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertNotIn("Leetify", repr(result))
         self.assertNotIn("private-final-token", repr(result))
+
+    async def test_overlong_binding_association_stops_before_source_query(self):
+        self.identity = identity_result(association="x" * 33)
+        result = await self.invoke({"command": ""})
+        self.assertIs(result.error.code, ygl.ErrorCode.MODULE_UNAVAILABLE)
+        self.assertFalse(self.requests)
 
     async def test_unbound_or_malformed_steam_identity_never_queries(self):
         self.identity = ygl.CapabilityResult(

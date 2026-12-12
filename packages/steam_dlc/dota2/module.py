@@ -8,13 +8,11 @@ import re
 import shlex
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .. import _api_v2 as ygl
 from .._api_v2.contexts import InvocationOrigin, InvocationView
 from .._api_v2.declarations import CapabilityReference
-from .._api_v2.display import FieldsBlock
 from .._api_v2.errors import (
     AccessDenied,
     CacheUnavailable,
@@ -37,10 +35,10 @@ from .._api_v2.storage import (
     CacheQuery,
     CacheVisibility,
 )
-from ..shared.contracts import MatchSummary, PlayerProfile, RecentMatch
 from ..shared.hero_names import HERO_NAMES
+from ..shared.identity import parse_steam_identity
 from ..shared.output import failure, success
-from ..shared.steam_ids import account_id32, parse_dota_account, parse_steam_id
+from ..shared.steam_ids import parse_dota_account
 from .analysis import MAX_RESPONSE_BYTES as ANALYSIS_MAX_BYTES
 from .analysis import (
     FocusError,
@@ -50,11 +48,9 @@ from .analysis import (
     select_focus,
     valid_cached_analysis,
 )
-from .cache_validation import VERSION, decode_window, valid_projection
-from .normalization import normalize_match, normalize_profile, normalize_recent
-from .presentation import report_result
-from .statistics import project_normalized_stats
-from .subscriptions import (
+from .display import report_result
+from .queries import CACHE_TTL, SOURCE, QueryFailure, load_projection, match_focus
+from .subs import (
     COLLECTOR_ID,
     COMPOSER_ID,
     TYPE_ID,
@@ -64,9 +60,6 @@ from .subscriptions import (
     DotaMatchProjector,
 )
 
-_SOURCE = "opendota"
-_MAX_RESPONSE_BYTES = 1_000_000
-_CACHE_TTL = 300
 _MATCH_ID = re.compile(r"[1-9][0-9]{0,23}\Z")
 _DECIMAL = re.compile(r"[0-9]+\Z")
 _LOG = logging.getLogger(__name__)
@@ -157,7 +150,7 @@ class _Status:
             interval = config.values.get("poll_interval_seconds", 300)
             scope = await self.owner._services.scopes.bind(context)
             try:
-                current = await scope.http.budget(_SOURCE)
+                current = await scope.http.budget(SOURCE)
             except ServiceUnavailable:
                 current = None
             if current is not None:
@@ -168,7 +161,7 @@ class _Status:
                 )
                 recovery = current.next_available_at
                 if (
-                    current.source_id != _SOURCE
+                    current.source_id != SOURCE
                     or (limit is not None and (type(limit) is not int or limit <= 0))
                     or type(used) is not int
                     or used < 0
@@ -229,7 +222,7 @@ class _Status:
             {
                 "module": "dota2",
                 "implemented": True,
-                "source": _SOURCE,
+                "source": SOURCE,
                 "subscription": {
                     "enabled": enabled,
                     "poll_interval_seconds": interval,
@@ -257,24 +250,24 @@ class _Query:
             )
             scope = await self.owner._services.scopes.bind(context)
             if self.operation == "last":
-                selection = await _load_projection(scope, "last", target, 20, None)
+                selection = await load_projection(scope, "last", target, 20, None)
                 selected_last = True
-                projection = await _load_projection(
+                projection = await load_projection(
                     scope, "match", None, None, selection["match_id"]
                 )
                 projection = {**projection, "last": selection}
             else:
-                projection = await _load_projection(
+                projection = await load_projection(
                     scope, self.operation, target, limit, match_id
                 )
             if self.operation in ("last", "match") and target is not None:
                 projection = {
                     **projection,
-                    "focus": _focus(projection["match"], target),
+                    "focus": match_focus(projection["match"], target),
                 }
             timezone_name = await _timezone_name(self.owner._services)
             return _result(self.operation, projection, default_target, timezone_name)
-        except _QueryFailure as exc:
+        except QueryFailure as exc:
             message = exc.message
             if selected_last:
                 message += " 最近列表首条有效比赛的详情未能取得；未改查更早比赛。"
@@ -335,7 +328,7 @@ class _Manage:
                 account = (
                     _explicit_account(args[0])
                     if args
-                    else (await _default_identity(services, context))["account_id32"]
+                    else await _default_account(services, context)
                 )
                 request = ygl.SubscriptionRequest(
                     TYPE_ID,
@@ -397,7 +390,7 @@ class _Manage:
                 ["已取消关注。重新订阅后会重新记录已有比赛。"],
                 privacy=ygl.Privacy.PUBLIC,
             )
-        except _QueryFailure as exc:
+        except QueryFailure as exc:
             return failure(exc.code, exc.message)
         except (ValueError, TypeError):
             return failure(
@@ -420,12 +413,6 @@ def _subscription_state(view):
     if not values.get("initialized"):
         return "正在等待首次完整读取比赛记录"
     return f"已记录已有比赛。待处理 {len(values.get('pending', ()))} 场，因恢复窗口或积压上限跳过 {values.get('omitted_count', 0)} 场"
-
-
-class _QueryFailure(Exception):
-    def __init__(self, code: ErrorCode, message: str):
-        self.code = code
-        self.message = message
 
 
 def _source_failure(exc: SourceHttpError):
@@ -456,11 +443,11 @@ async def _invoke_analysis(services, context, parameters):
     )
     refresh = parameters.get("refresh", False)
     if type(refresh) is not bool:
-        raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "refresh必须是布尔值。")
+        raise QueryFailure(ErrorCode.PARAMETER_ERROR, "refresh必须是布尔值。")
     if command:
         args = _command_tokens(parameters.get("command", ""))
         if not args or not _MATCH_ID.fullmatch(args[0]):
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.PARAMETER_ERROR,
                 "用法：/ygl dota2 analyze <比赛ID> [--account <账号或唯一昵称>] [--refresh]",
             )
@@ -471,9 +458,9 @@ async def _invoke_analysis(services, context, parameters):
             elif args[index] == "--refresh" and not refresh:
                 refresh, index = True, index + 1
             else:
-                raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "分析命令参数无效。")
+                raise QueryFailure(ErrorCode.PARAMETER_ERROR, "分析命令参数无效。")
         if target is None or target in ("我", "self", "me"):
-            target = str((await _default_identity(services, context))["account_id32"])
+            target = str(await _default_account(services, context))
     else:
         match_id, target = parameters.get("match_id"), parameters.get("account")
         if (
@@ -483,7 +470,7 @@ async def _invoke_analysis(services, context, parameters):
             or not 1 <= len(target) <= 80
             or target in ("我", "self", "me")
         ):
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.PARAMETER_ERROR,
                 "详细分析工具需要明确比赛ID和参赛账号或本局唯一昵称。",
             )
@@ -504,20 +491,18 @@ async def _invoke_analysis(services, context, parameters):
             pass
     if projection is None:
         response = await scope.http.fetch(
-            HttpRequest(_SOURCE, f"/api/matches/{match_id}")
+            HttpRequest(SOURCE, f"/api/matches/{match_id}")
         )
         if response.status_code == 404:
-            raise _QueryFailure(ErrorCode.NOT_FOUND, "OpenDota尚未收录这场比赛。")
+            raise QueryFailure(ErrorCode.NOT_FOUND, "OpenDota尚未收录这场比赛。")
         if response.status_code == 429:
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.RATE_LIMITED, "OpenDota请求额度暂不可用，请稍后重试。"
             )
         if not 200 <= response.status_code < 300:
-            raise _QueryFailure(
-                ErrorCode.UPSTREAM_ERROR, "OpenDota暂时无法提供该比赛。"
-            )
+            raise QueryFailure(ErrorCode.UPSTREAM_ERROR, "OpenDota暂时无法提供该比赛。")
         if type(response.body) is not bytes or len(response.body) > ANALYSIS_MAX_BYTES:
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.UPSTREAM_ERROR,
                 "详细比赛响应超过4MB读取上限，请稍后重试。",
             )
@@ -530,7 +515,7 @@ async def _invoke_analysis(services, context, parameters):
             await scope.cache.put(
                 key,
                 projection,
-                ttl_seconds=_CACHE_TTL,
+                ttl_seconds=CACHE_TTL,
                 visibility=CacheVisibility.PUBLIC,
             )
         except CacheUnavailable:
@@ -553,7 +538,7 @@ async def _invoke_analysis(services, context, parameters):
             if exc.status == "anonymous"
             else "该账号/昵称未在本局可验证参赛玩家中找到。"
         )
-        raise _QueryFailure(ErrorCode.NOT_FOUND, message) from None
+        raise QueryFailure(ErrorCode.NOT_FOUND, message) from None
     return analysis_result(projection, focus, command=command)
 
 
@@ -566,14 +551,14 @@ async def _resolve_input(services, context, parameters, operation):
         if command_input:
             raw = parameters.get("command")
             if not isinstance(raw, str):
-                raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "请提供比赛 ID。")
+                raise QueryFailure(ErrorCode.PARAMETER_ERROR, "请提供比赛 ID。")
             args = _command_tokens(raw)
             if (
                 len(args) not in (1, 3)
                 or not _MATCH_ID.fullmatch(args[0])
                 or (len(args) == 3 and args[1] != "--account")
             ):
-                raise _QueryFailure(
+                raise QueryFailure(
                     ErrorCode.PARAMETER_ERROR,
                     "用法：/ygl dota2 match <比赛ID> [--account <账号>]",
                 )
@@ -581,12 +566,12 @@ async def _resolve_input(services, context, parameters, operation):
             return target, None, args[0], False
         match_id = parameters.get("match_id")
         if not isinstance(match_id, (str, int)) or isinstance(match_id, bool):
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.PARAMETER_ERROR, "比赛查询需要明确提供比赛 ID。"
             )
         match_id = str(match_id)
         if not _MATCH_ID.fullmatch(match_id):
-            raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "比赛 ID 必须是正整数。")
+            raise QueryFailure(ErrorCode.PARAMETER_ERROR, "比赛 ID 必须是正整数。")
         target = (
             _explicit_account(parameters["account"])
             if "account" in parameters
@@ -597,7 +582,7 @@ async def _resolve_input(services, context, parameters, operation):
     if command_input:
         raw = parameters.get("command")
         if not isinstance(raw, str):
-            raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "命令参数格式无效。")
+            raise QueryFailure(ErrorCode.PARAMETER_ERROR, "命令参数格式无效。")
         args = _command_tokens(raw)
         if operation in ("recent", "stats"):
             account_text, limit = _parse_recent_args(
@@ -607,7 +592,7 @@ async def _resolve_input(services, context, parameters, operation):
             )
         else:
             if len(args) > 1:
-                raise _QueryFailure(
+                raise QueryFailure(
                     ErrorCode.PARAMETER_ERROR, f"用法：/ygl dota2 {operation} [账号]"
                 )
             account_text, limit = (
@@ -615,35 +600,35 @@ async def _resolve_input(services, context, parameters, operation):
                 20 if operation == "last" else 5,
             )
         if account_text is None:
-            identity = await _default_identity(services, context)
-            return identity["account_id32"], limit or 5, None, True
+            account = await _default_account(services, context)
+            return account, limit or 5, None, True
         try:
             return parse_dota_account(account_text), limit or 5, None, False
         except ValueError:
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.PARAMETER_ERROR, "账号必须是合法 Dota ID32 或 SteamID64。"
             ) from None
 
     account = parameters.get("account")
     if not isinstance(account, str):
-        raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "工具查询必须明确提供账号。")
+        raise QueryFailure(ErrorCode.PARAMETER_ERROR, "工具查询必须明确提供账号。")
     try:
         account_id = parse_dota_account(account)
     except ValueError:
-        raise _QueryFailure(
+        raise QueryFailure(
             ErrorCode.PARAMETER_ERROR, "账号必须是合法 Dota ID32 或 SteamID64。"
         ) from None
     limit = 20 if operation in ("stats", "last") else 5
     if operation in ("recent", "stats"):
         value = parameters.get("limit", limit)
         if isinstance(value, bool):
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.PARAMETER_ERROR, "场次数量必须是 1 到 20 的整数。"
             )
         if isinstance(value, str) and _DECIMAL.fullmatch(value):
             value = int(value)
         if not isinstance(value, int) or not 1 <= value <= 20:
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.PARAMETER_ERROR, "场次数量必须是 1 到 20 的整数。"
             )
         limit = value
@@ -652,22 +637,22 @@ async def _resolve_input(services, context, parameters, operation):
 
 def _command_tokens(raw: str) -> list[str]:
     if len(raw) > 256:
-        raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "命令参数过长。")
+        raise QueryFailure(ErrorCode.PARAMETER_ERROR, "命令参数过长。")
     try:
         return shlex.split(raw, posix=True)
     except ValueError:
-        raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "命令参数格式无效。") from None
+        raise QueryFailure(ErrorCode.PARAMETER_ERROR, "命令参数格式无效。") from None
 
 
 def _explicit_account(value):
     if not isinstance(value, str):
-        raise _QueryFailure(
+        raise QueryFailure(
             ErrorCode.PARAMETER_ERROR, "账号必须是 Dota ID32 或 SteamID64 字符串。"
         )
     try:
         return parse_dota_account(value)
     except ValueError:
-        raise _QueryFailure(
+        raise QueryFailure(
             ErrorCode.PARAMETER_ERROR, "账号必须是合法 Dota ID32 或 SteamID64。"
         ) from None
 
@@ -687,26 +672,26 @@ def _parse_recent_args(
             and _DECIMAL.fullmatch(args[index + 1])
         ):
             if limit_seen:
-                raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "--limit 只能指定一次。")
+                raise QueryFailure(ErrorCode.PARAMETER_ERROR, "--limit 只能指定一次。")
             limit = int(args[index + 1])
             limit_seen = True
             index += 2
         elif token.startswith("--"):
-            raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "支持的参数只有 --limit N。")
+            raise QueryFailure(ErrorCode.PARAMETER_ERROR, "支持的参数只有 --limit N。")
         elif account is None:
             account = token
             index += 1
         else:
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.PARAMETER_ERROR,
                 f"用法：/ygl dota2 {operation} [账号] [--limit N]",
             )
     if not 1 <= limit <= 20:
-        raise _QueryFailure(ErrorCode.PARAMETER_ERROR, "场次数量必须是 1 到 20。")
+        raise QueryFailure(ErrorCode.PARAMETER_ERROR, "场次数量必须是 1 到 20。")
     return account, limit
 
 
-async def _default_identity(services, context) -> dict[str, Any]:
+async def _default_account(services, context) -> int:
     try:
         scope = await services.scopes.bind(context)
         result = await scope.dependencies.invoke(
@@ -719,361 +704,22 @@ async def _default_identity(services, context) -> dict[str, Any]:
     except (OperationTimeout, ServiceUnavailable):
         raise
     except Exception:
-        raise _QueryFailure(
+        raise QueryFailure(
             ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务当前不可用。"
         ) from None
     if result.status is not ResultStatus.SUCCESS:
         code = result.error.code if result.error is not None else None
         if code is ErrorCode.UNBOUND:
-            raise _QueryFailure(
+            raise QueryFailure(
                 ErrorCode.UNBOUND, "你还没有绑定 Steam 账号，请先执行 /ygl steam bind。"
             )
-        raise _QueryFailure(ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务当前不可用。")
-    document = result.document
-    if (
-        result.model_facts is not None
-        or document is None
-        or result.privacy is not ygl.Privacy.PRIVATE
-        or document.privacy is not ygl.Privacy.PRIVATE
-    ):
-        raise _QueryFailure(
-            ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务返回了无效身份。"
-        )
-    fields_blocks = [
-        block for block in document.ordered_blocks if isinstance(block, FieldsBlock)
-    ]
-    if len(fields_blocks) != 1 or set(fields_blocks[0].fields) != {"identity"}:
-        raise _QueryFailure(
-            ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务返回了无效身份。"
-        )
-    identity = fields_blocks[0].fields.get("identity")
-    if not isinstance(identity, Mapping) or set(identity) != {
-        "steam_id64",
-        "account_id32",
-        "binding_revision",
-        "association",
-    }:
-        raise _QueryFailure(
-            ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务返回了无效身份。"
-        )
+        raise QueryFailure(ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务当前不可用。")
     try:
-        steam_value = identity.get("steam_id64")
-        if not isinstance(steam_value, str):
-            raise ValueError
-        steam_id64 = parse_steam_id(steam_value)
-        account = identity.get("account_id32")
-        revision = identity.get("binding_revision")
-        if (
-            isinstance(account, bool)
-            or not isinstance(account, int)
-            or account_id32(steam_id64) != account
-        ):
-            raise ValueError
-        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
-            raise ValueError
-        association = identity.get("association")
-        if not isinstance(association, str) or len(association) > 32:
-            raise ValueError
-    except (ValueError, TypeError):
-        raise _QueryFailure(
+        return parse_steam_identity(result).account_id32
+    except ValueError:
+        raise QueryFailure(
             ErrorCode.MODULE_UNAVAILABLE, "Steam 身份服务返回了无效身份。"
         ) from None
-    return {
-        "steam_id64": steam_id64,
-        "account_id32": account,
-        "binding_revision": revision,
-        "association": association,
-    }
-
-
-async def _fetch(scope, operation, target, limit, match_id):
-    query: tuple[tuple[str, str], ...]
-    if operation in ("recent", "stats", "last"):
-        path = f"/api/players/{target}/matches"
-        query = (("significant", "0"), ("limit", str(limit)))
-    elif operation == "profile":
-        path = f"/api/players/{target}"
-        query = ()
-    else:
-        path = f"/api/matches/{match_id}"
-        query = ()
-    response = await scope.http.fetch(HttpRequest(_SOURCE, path, "GET", query))
-    status = response.status_code
-    if status == 404:
-        raise _QueryFailure(ErrorCode.NOT_FOUND, "OpenDota 没有找到该比赛或账号。")
-    if status == 429:
-        retry = next(
-            (v for k, v in response.headers.items() if k.lower() == "retry-after"), None
-        )
-        suffix = (
-            f"（Retry-After: {_safe_retry_after(retry)}）"
-            if _safe_retry_after(retry)
-            else ""
-        )
-        raise _QueryFailure(
-            ErrorCode.RATE_LIMITED, f"OpenDota 请求过于频繁，请稍后重试{suffix}。"
-        )
-    if status < 200 or status >= 300:
-        raise _QueryFailure(ErrorCode.UPSTREAM_ERROR, "OpenDota 暂时无法完成查询。")
-    body = response.body
-    if not isinstance(body, bytes) or len(body) > _MAX_RESPONSE_BYTES:
-        raise _QueryFailure(ErrorCode.UPSTREAM_ERROR, "OpenDota 响应超出安全读取上限。")
-    try:
-        return json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        raise _QueryFailure(
-            ErrorCode.UNPARSED, "OpenDota 返回的数据格式无法识别。"
-        ) from None
-
-
-def _safe_retry_after(value):
-    if not isinstance(value, str):
-        return None
-    value = value.strip()
-    return (
-        value[:64]
-        if value and len(value) <= 128 and all(ord(ch) >= 32 for ch in value)
-        else None
-    )
-
-
-def _cache_key(operation, target, limit, match_id):
-    if operation == "match":
-        return f"opendota:match:v2:{match_id}"
-    if operation in ("stats", "last"):
-        return f"opendota:{operation}:v1:{target}:{limit}"
-    return f"opendota:{operation}:{target if target is not None else match_id}:{limit if limit is not None else '-'}"
-
-
-async def _load_projection(scope, operation, target, limit, match_id):
-    key = _cache_key(operation, target, limit, match_id)
-    projection = await _cache_get(scope, key)
-    if not valid_projection(operation, projection, target, limit, match_id):
-        projection = None
-    hit = projection is not None
-    if projection is None:
-        if operation in ("stats", "last"):
-            rows, fetched_at, hit = await _load_window(scope, target, limit)
-            projection = _project_list(operation, rows, target, limit)
-            projection["fetched_at"] = fetched_at
-        else:
-            payload = await _fetch(scope, operation, target, limit, match_id)
-            projection = _project(operation, payload, target, limit, match_id)
-        if operation in ("stats", "last", "match"):
-            projection.setdefault("fetched_at", datetime.now(UTC).isoformat())
-        await _cache_put(scope, key, projection)
-    if operation in ("stats", "last", "match"):
-        return {**projection, "cache_hit": hit}
-    return projection
-
-
-async def _load_window(scope, target, limit):
-    key = f"opendota:window:v1:{target}:{limit}"
-    cached = await _cache_get(scope, key)
-    rows = decode_window(cached, target, limit)
-    if rows is not None:
-        return rows, cached["fetched_at"], True
-    payload = await _fetch(scope, "recent", target, limit, None)
-    if not isinstance(payload, list):
-        raise ValueError("recent matches payload must be a list")
-    rows = []
-    for entry in payload[:limit]:
-        normalized = normalize_recent([entry], limit=1)
-        rows.append(normalized[0] if normalized else None)
-    fetched_at = datetime.now(UTC).isoformat()
-    await _cache_put(
-        scope,
-        key,
-        {
-            "account_id32": str(target),
-            "limit": limit,
-            "fetched_at": fetched_at,
-            "rows": [_recent_dict(row) if row is not None else None for row in rows],
-        },
-    )
-    return rows, fetched_at, False
-
-
-def _focus(match, target):
-    account = str(target)
-    found = [p for p in match["players"] if p["account_id32"] == account]
-    status = "found" if len(found) == 1 else "ambiguous" if found else "not_found"
-    return {
-        "account_id32": account,
-        "status": status,
-        "player": found[0] if status == "found" else None,
-        "anonymous_players": sum(p["account_id32"] is None for p in match["players"]),
-    }
-
-
-async def _cache_get(scope, key):
-    try:
-        result = await scope.cache.lookup(CacheQuery(key, CacheVisibility.PUBLIC))
-    except CacheUnavailable:
-        return None
-    if result.status is not CacheLookupStatus.HIT or result.entry is None:
-        return None
-    if (
-        type(result.entry.payload.get("schema_version")) is not int
-        or result.entry.payload.get("schema_version") != VERSION
-    ):
-        return None
-    projection = result.entry.payload.get("projection")
-    return projection if isinstance(projection, Mapping) else None
-
-
-async def _cache_put(scope, key, projection):
-    try:
-        await scope.cache.put(
-            key,
-            {"schema_version": VERSION, "projection": projection},
-            ttl_seconds=_CACHE_TTL,
-            visibility=CacheVisibility.PUBLIC,
-        )
-    except CacheUnavailable:
-        return
-
-
-def _project_list(operation, rows, target, limit):
-    stats = project_normalized_stats(rows, limit=limit)
-    if operation == "stats":
-        return {"account_id32": str(target), "stats": stats}
-    valid = [row for row in rows if row is not None]
-    if not valid:
-        raise _QueryFailure(
-            ErrorCode.NO_RECORDS,
-            "OpenDota 返回的最近20场范围内没有有效比赛；未继续查找更早比赛。",
-        )
-    return {
-        "account_id32": str(target),
-        "match_id": valid[0].match_id,
-        "requested_limit": limit,
-        **{
-            name: stats[name]
-            for name in (
-                "received_count",
-                "sample_count",
-                "invalid_count",
-                "duplicate_count",
-                "coverage",
-            )
-        },
-    }
-
-
-def _project(operation, payload, target, limit, match_id):
-    if operation == "recent":
-        rows = normalize_recent(payload, limit=limit)
-        if not rows:
-            raise _QueryFailure(
-                ErrorCode.NO_RECORDS, "OpenDota 当前没有可展示的公开战绩。"
-            )
-        return {
-            "account_id32": str(target),
-            "matches": [_recent_dict(row) for row in rows],
-        }
-    if operation == "profile":
-        profile = normalize_profile(payload, target)
-        if all(
-            profile_value is None
-            for profile_value in (
-                profile.name,
-                profile.steam_id64,
-                profile.rank_tier,
-                profile.leaderboard_rank,
-                profile.profile_url,
-            )
-        ):
-            raise _QueryFailure(
-                ErrorCode.NO_RECORDS, "OpenDota 当前没有可展示的公开玩家资料。"
-            )
-        return {"account_id32": str(target), "profile": _profile_dict(profile)}
-    match = normalize_match(payload, match_id)
-    players = [_player_dict(player) for player in match.players]
-    if (
-        match.start_time is None
-        and match.duration is None
-        and match.game_mode is None
-        and not players
-    ):
-        raise _QueryFailure(
-            ErrorCode.NO_RECORDS, "OpenDota 当前没有可展示的公开比赛资料。"
-        )
-    return {"match": _match_dict(match)}
-
-
-def _recent_dict(row: RecentMatch):
-    return {
-        name: getattr(row, name)
-        for name in (
-            "match_id",
-            "start_time",
-            "hero_id",
-            "game_mode",
-            "outcome",
-            "kills",
-            "deaths",
-            "assists",
-            "duration",
-        )
-    }
-
-
-def _profile_dict(profile: PlayerProfile):
-    result = {
-        name: getattr(profile, name)
-        for name in (
-            "account_id32",
-            "name",
-            "steam_id64",
-            "rank_tier",
-            "leaderboard_rank",
-            "profile_url",
-        )
-    }
-    result["account_id32"] = str(profile.account_id32)
-    return result
-
-
-def _player_dict(player):
-    result = {
-        name: getattr(player, name)
-        for name in (
-            "account_id32",
-            "player_slot",
-            "hero_id",
-            "kills",
-            "deaths",
-            "assists",
-            "outcome",
-            "name",
-            "level",
-            "gold_per_min",
-            "xp_per_min",
-            "last_hits",
-            "denies",
-            "hero_damage",
-            "tower_damage",
-            "hero_healing",
-            "items",
-            "backpack",
-            "neutral_item",
-        )
-    }
-    if result["account_id32"] is not None:
-        result["account_id32"] = str(result["account_id32"])
-    return result
-
-
-def _match_dict(match: MatchSummary):
-    return {
-        "match_id": match.match_id,
-        "start_time": match.start_time,
-        "duration": match.duration,
-        "game_mode": match.game_mode,
-        "radiant_win": match.radiant_win,
-        "players": [_player_dict(player) for player in match.players[:10]],
-    }
 
 
 def _result(operation, projection, default_target, timezone_name):

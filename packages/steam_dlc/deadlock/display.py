@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .. import _api_v2 as ygl
 from .._api_v2 import cards
-from .normalization import literal
+from .normalize import literal
 
 
 def label_for(item):

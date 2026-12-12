@@ -16,8 +16,8 @@ from .._api_v2.errors import (
     ServiceUnavailable,
 )
 from .._api_v2.storage import SecretMetadataState
+from ..shared.identity import parse_steam_identity
 from ..shared.output import failure
-from ..shared.steam_ids import account_id32
 from .avatar import avatar_asset
 from .contracts import (
     PLATFORMS,
@@ -378,44 +378,12 @@ async def _default_steam(scope, context):
             if unbound
             else "Steam 身份服务当前不可用。",
         )
-    document = result.document
-    if (
-        result.privacy is not ygl.Privacy.PRIVATE
-        or result.model_facts is not None
-        or document is None
-        or document.privacy is not ygl.Privacy.PRIVATE
-    ):
-        raise _IdentityFailure(
-            ygl.ErrorCode.MODULE_UNAVAILABLE, "Steam 身份返回格式无效。"
-        )
-    blocks = [
-        block for block in document.ordered_blocks if isinstance(block, ygl.FieldsBlock)
-    ]
     try:
-        if len(blocks) != 1 or set(blocks[0].fields) != {"identity"}:
-            raise ValueError
-        identity = blocks[0].fields["identity"]
-        if set(identity) != {
-            "steam_id64",
-            "account_id32",
-            "binding_revision",
-            "association",
-        }:
-            raise ValueError
-        target = steam_id(identity["steam_id64"])
-        if (
-            type(identity["account_id32"]) is not int
-            or identity["account_id32"] != account_id32(target)
-            or type(identity["binding_revision"]) is not int
-            or identity["binding_revision"] < 0
-            or type(identity["association"]) is not str
-        ):
-            raise ValueError
-    except (ValueError, TypeError, KeyError):
+        return parse_steam_identity(result, parse_id=steam_id).steam_id64
+    except ValueError:
         raise _IdentityFailure(
             ygl.ErrorCode.MODULE_UNAVAILABLE, "Steam 身份返回格式无效。"
         ) from None
-    return target
 
 
 def _provider_failure(error):

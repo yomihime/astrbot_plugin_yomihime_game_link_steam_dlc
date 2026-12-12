@@ -27,7 +27,7 @@ from .._api_v2.subscriptions import (
 )
 from ..shared.hero_names import HERO_NAMES
 from ..shared.steam_ids import parse_dota_account
-from .normalization import normalize_match, normalize_recent
+from .normalize import normalize_match, normalize_recent
 
 TYPE_ID = "dota2.matches"
 COLLECTOR_ID = "dota2.matches"
