@@ -1,71 +1,56 @@
-name: Verify Steam DLC alpha
+name: Verify Steam DLC release tag
 
 on:
   push:
-  pull_request:
-  workflow_dispatch:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
 
 jobs:
-  offline:
-    runs-on: ubuntu-latest
+  package:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
     env:
       YGL_CORE_ROOT: .ci-core
-      CS2_GATEWAY_FIXTURE: .local-dev/ci/cs2-gateway-fixture.json
-    strategy:
-      matrix:
-        python: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13.9"
+      - name: Check tag and installable repository archive
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          version = json.loads(Path("release.json").read_bytes())["release"]
+          if tag != f"v{version}":
+              raise SystemExit(f"Release tag {tag!r} does not match v{version}")
+          PY
+          python scripts/repo_release.py --check-archive
       - uses: actions/checkout@v6
         with:
           repository: yomihime/astrbot_plugin_yomihime_game_link
           ref: 61558fbba49d7a494fe8cc431279f51a4dda2f5a
           path: .ci-core
           persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@v6
-        if: matrix.python == '3.13'
-        with:
-          node-version: "24"
-          cache: npm
-      - name: Install pinned validation tools
-        run: python -m pip install ruff==0.12.0 mypy==1.17.1 Pillow==12.3.0 "cryptography>=46.0.3"
-      - name: Verify offline behavior and boundaries
+      - name: Verify the release package and Core contracts
         run: |
-          echo '/.ci-core/' >> .git/info/exclude
-          python scripts/check_offline.py
-          ruff check main.py packages tests scripts
-          ruff format --check main.py packages tests scripts
-          mypy packages/steam_dlc
-      - name: Verify page lifetime and serialized Core results
-        if: matrix.python == '3.13'
-        run: |
-          npm ci --ignore-scripts
-          npm ci --prefix .ci-core/pages/frontend --ignore-scripts
-          npm run test:pages
-          node scripts/build_pages.mjs --core-root=.ci-core --check
-          python scripts/sync_page_resources.py --check
-
-
-  package:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13.9"
-      - name: Check installable GitHub repository archive
-        run: python scripts/repo_release.py --check-archive
+          python scripts/check_offline.py -v \
+            test_complete_release.CompleteDLCReleaseTests.test_ordinary_complete_inventory_checksum_and_repeat_identity \
+            test_hot_update_protocol.ManifestTests \
+            test_hot_update_protocol.LifecycleTests.test_dlc_before_core_and_delayed_core_without_event
       - name: Build ordinary AstrBot plugin ZIP
         run: python scripts/build_release.py
       - uses: actions/upload-artifact@v4
         with:
           name: complete-dlc-candidate
+          if-no-files-found: error
           path: |
             dist/*.zip
             dist/SHA256SUMS

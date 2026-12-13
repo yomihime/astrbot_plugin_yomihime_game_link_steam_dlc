@@ -1,4 +1,4 @@
-"""Run the offline Python suite using the paired Core SDK checkout."""
+"""Run offline Python tests using the paired Core SDK checkout."""
 
 import os
 import runpy
@@ -13,4 +13,6 @@ if __name__ == "__main__":
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
     runpy.run_path("tests/conftest.py")
-    unittest.main(module=None, argv=["unittest", "discover", "-s", "tests", "-v"])
+    sys.path.insert(0, str(ROOT / "tests"))
+    args = sys.argv[1:] or ["discover", "-s", "tests", "-v"]
+    unittest.main(module=None, argv=["unittest", *args])
