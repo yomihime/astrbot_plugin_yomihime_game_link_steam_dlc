@@ -555,7 +555,7 @@ class ManifestTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
         self.assertTrue(parsed_policy)
-        self.assertEqual(parsed.package_version, "0.3.4")
+        self.assertEqual(parsed.package_version, "0.3.5")
         with self.assertRaisesRegex(ProtocolError, "missing_feature"):
             negotiate_manifest(MANIFEST, 0, [])
         self.assertEqual(
