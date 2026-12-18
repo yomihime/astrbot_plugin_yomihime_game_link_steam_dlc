@@ -8,6 +8,26 @@ from .normalize import app_id
 MAX_QUERY_VALUE_LENGTH = 512
 
 
+def store_items(raw, appids, *, max_items=200):
+    """Keep the first successful row for each requested, unambiguous AppID."""
+    response = raw.get("response") if isinstance(raw, Mapping) else None
+    items = response.get("store_items") if isinstance(response, Mapping) else None
+    if not isinstance(items, (list, tuple)) or len(items) > max_items:
+        raise ValueError("Invalid bounded StoreBrowse response")
+    wanted = set(appids)
+    result = {}
+    for item in items:
+        if not isinstance(item, Mapping) or type(item.get("appid")) is not int:
+            continue
+        target = str(item["appid"])
+        if target not in wanted or target in result:
+            continue
+        expected = {"id": item["appid"], "item_type": 0, "success": 1}
+        if all(type(item.get(k)) is int and item[k] == v for k, v in expected.items()):
+            result[target] = item
+    return result
+
+
 def input_json(
     appids: Sequence[str], country: str, language: str, data_request: Mapping[str, bool]
 ) -> str:

@@ -32,8 +32,9 @@ class CompleteDLCReleaseTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return release.build(output=self.output, allow_dirty=True, **kwargs)
 
-    def versioned_files(self, version):
-        files = release.inventory(ROOT)
+    @staticmethod
+    def versioned_files(originals, version):
+        files = originals.copy()
         path = "packages/steam_dlc/yomihime.manifest.json"
         manifest = json.loads(files[path])
         original = manifest["package_version"].encode()
@@ -138,9 +139,10 @@ class CompleteDLCReleaseTests(unittest.TestCase):
             self.assertNotIn("release-key.json", archive.namelist())
 
     def test_ordinary_release_uses_semver_without_readme_version_gate(self):
+        originals = release.inventory(ROOT)
         for version in ("1.2.3-beta.4+build.07", "10.20.30-rc.1"):
             with self.subTest(version=version):
-                files = self.versioned_files(version)
+                files = self.versioned_files(originals, version)
                 release.validate_version_declarations(files)
                 payload = release._ENVELOPE.complete(files, ROOT, "dlc")
                 with zipfile.ZipFile(io.BytesIO(payload)) as archive:
@@ -152,6 +154,7 @@ class CompleteDLCReleaseTests(unittest.TestCase):
     def test_ordinary_release_rejects_invalid_semver_and_legacy_keeps_numeric(self):
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+        originals = release.inventory(ROOT)
         for version in (
             "01.2.3",
             "1.2.3-beta.04",
@@ -160,12 +163,12 @@ class CompleteDLCReleaseTests(unittest.TestCase):
             "1.2.3+" + "a" * 123,
         ):
             with self.subTest(version=version):
-                files = self.versioned_files(version)
+                files = self.versioned_files(originals, version)
                 with self.assertRaisesRegex(ValueError, "semantic version"):
                     release.validate_version_declarations(files)
         with self.assertRaisesRegex(ValueError, "legacy release requires numeric"):
             release._ENVELOPE.complete(
-                self.versioned_files("1.2.3-beta.4+build.07"),
+                self.versioned_files(originals, "1.2.3-beta.4+build.07"),
                 ROOT,
                 "dlc",
                 signing_key=Ed25519PrivateKey.generate(),
@@ -190,21 +193,28 @@ class CompleteDLCReleaseTests(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), b"previous archive")
         self.assertEqual(target.read_bytes(), b"private target")
 
-    def test_zip_hardlink_and_symlink_are_rejected(self):
+    def test_zip_hardlink_is_rejected(self):
         target = self.directory / "target"
         target.write_bytes(b"private target")
-        for link in ("hard", "symbolic"):
-            with self.subTest(link=link):
-                if link == "hard":
-                    os.link(target, self.output)
-                else:
-                    self.output.symlink_to(target)
-                try:
-                    with self.assertRaisesRegex(ValueError, "link"):
-                        self.build()
-                    self.assertEqual(target.read_bytes(), b"private target")
-                finally:
-                    self.output.unlink()
+        os.link(target, self.output)
+        with self.assertRaisesRegex(ValueError, "link"):
+            self.build()
+        self.assertEqual(target.read_bytes(), b"private target")
+
+    def test_zip_symlink_is_rejected(self):
+        target = self.directory / "target"
+        target.write_bytes(b"private target")
+        try:
+            self.output.symlink_to(target)
+        except OSError as exc:
+            if os.name == "nt" and exc.winerror == 1314:
+                self.skipTest(
+                    "Windows requires symlink creation privilege (WinError 1314)"
+                )
+            raise
+        with self.assertRaisesRegex(ValueError, "link"):
+            self.build()
+        self.assertEqual(target.read_bytes(), b"private target")
 
     def test_source_mutation_prevents_all_publication(self):
         original = release.inventory(ROOT)

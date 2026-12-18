@@ -17,11 +17,13 @@ class SteamIdTests(unittest.TestCase):
         self.assertEqual(parse_dota_account(steam_id), 123)
 
     def test_accepts_only_strict_profiles_url(self):
-        self.assertEqual(
-            parse_steam_id("https://steamcommunity.com/profiles/76561197960265851"),
-            "76561197960265851",
-        )
+        profile = "https://steamcommunity.com/profiles/76561197960265851"
+        for url in (profile, profile + "/"):
+            self.assertEqual(parse_steam_id(url), "76561197960265851")
         for url in (
+            profile + "//",
+            profile + "/?key=123",
+            profile + "/#section",
             "https://evil.example/profiles/76561197960265851",
             "https://user@steamcommunity.com/profiles/76561197960265851",
             "https://steamcommunity.com:444/profiles/76561197960265851",

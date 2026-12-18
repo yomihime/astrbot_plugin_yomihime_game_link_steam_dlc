@@ -7,8 +7,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "6abf3dbb416364ad93e243185f4343633790f94efe9f97da1af2e57d7b478589",
-      "size": 17410
+      "sha256": "f849e363e59de05deb6f46a229c3fd430419f9c9605a399b4c0dc9fb38c5a82c",
+      "size": 17463
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -27,12 +27,12 @@
     },
     {
       "path": "main.py",
-      "sha256": "f8daec825c4b2bd2b0a001c6946b423082b02ec3bbf03e2967f9327e03268433",
-      "size": 13370
+      "sha256": "6f608ac4cd0bf54c59d0bc5895ab7250e1c7499ceca4a26470706332a2b87fff",
+      "size": 12563
     },
     {
       "path": "metadata.yaml",
-      "sha256": "5bfeb1f0cbf8cf2b6ffd4067368f8453c9755d9b9abacee761bd34a1f993e244",
+      "sha256": "15bdc12d6f5906f9bd79f246c23c9fa5b9b4ada669d97d138c3e779ab4613451",
       "size": 436
     },
     {
@@ -102,23 +102,23 @@
     },
     {
       "path": "packages/steam_dlc/deadlock/cache.py",
-      "sha256": "a7dfc2b84335ca8beb332245ad90954dbc8b0be736a6c7b410668818d6f51d9a",
-      "size": 7886
+      "sha256": "f77357a522add183fce7669bb963d60b99444ee2a43ae9740fe6a82f5cfc5c4e",
+      "size": 7934
     },
     {
       "path": "packages/steam_dlc/deadlock/display.py",
-      "sha256": "d3029abb5d3069d41c437326c06990f59211677575b4e91288d729ae7629e8cf",
-      "size": 6804
+      "sha256": "1c094dcf7cf1fb751720a0b06ee09d66226e63353ce93279488eaee9b5a85f9a",
+      "size": 7061
     },
     {
       "path": "packages/steam_dlc/deadlock/module.py",
-      "sha256": "77d197f18c6f91b24f8b33b23cca844a1da8d678a5600acc23c66de36ffee533",
-      "size": 17549
+      "sha256": "16d6791faff331eeb8fd03eb034c3ad55d6eb4b75ee09cb26ff59e4538bdc534",
+      "size": 17938
     },
     {
       "path": "packages/steam_dlc/deadlock/normalize.py",
-      "sha256": "d99655da3dd9aa993ebea382e09c1c8cac1030d9e6d311688e888c32bfcf5b3b",
-      "size": 8345
+      "sha256": "0ab295f54af5df41fe0c8b64705a1ba445d625b800279e5ca2ab283122d34f0e",
+      "size": 8454
     },
     {
       "path": "packages/steam_dlc/dota2/__init__.py",
@@ -137,13 +137,13 @@
     },
     {
       "path": "packages/steam_dlc/dota2/cache.py",
-      "sha256": "9c193728c27a6b995cf2e29e7603a5cf1eff897c24fd200d160546443846da28",
-      "size": 8691
+      "sha256": "c7a10b84e8055eaab286a4224449771e0c9211547fe526d6eff3084561b0fe33",
+      "size": 8451
     },
     {
       "path": "packages/steam_dlc/dota2/display.py",
-      "sha256": "01c1f311855873fcfe7de8159a8afa3245db419a9d251af29208c778c1ec8f5a",
-      "size": 14148
+      "sha256": "b725adb67cb12a8fa0afec4f0b8bec0965bad6ebc2752ae1cc386411443d8f2b",
+      "size": 14028
     },
     {
       "path": "packages/steam_dlc/dota2/labels.py",
@@ -152,13 +152,13 @@
     },
     {
       "path": "packages/steam_dlc/dota2/module.py",
-      "sha256": "7c76fa7dd9a8e9838a81309430aeb9365d7fdfd9f4ae87179ac2392f05a0d0d6",
-      "size": 33243
+      "sha256": "1920624d8e4fb930e3b8c3766e8959f0d5e0c0685c59a41f51781609544d997c",
+      "size": 32556
     },
     {
       "path": "packages/steam_dlc/dota2/normalize.py",
-      "sha256": "19639a5f14d8e44411fe7cbc3f3d8de6ba2a40204a5d55939b5e262478d052ab",
-      "size": 9544
+      "sha256": "de8fc96accb0e4b8ddc9b9c5d6e4a1e638203e467c5447a71143e6dbcd090672",
+      "size": 8971
     },
     {
       "path": "packages/steam_dlc/dota2/queries.py",
@@ -177,8 +177,8 @@
     },
     {
       "path": "packages/steam_dlc/pages/cs2/entry.js",
-      "sha256": "aca0c9144d818f527f5d5c66ee51a69f58fa07b09ea9043495aabe984b343129",
-      "size": 191721
+      "sha256": "d05a4a3d1256c41925a9c05d0d3e0393dcbc07103c5c0d2c7037fef756dc128d",
+      "size": 191716
     },
     {
       "path": "packages/steam_dlc/pages/cs2/style.css",
@@ -187,8 +187,8 @@
     },
     {
       "path": "packages/steam_dlc/pages/deadlock/entry.js",
-      "sha256": "526d454d99dbf1db5555e20db542d769b0e46d2312b180795a70b6c2bbd61a74",
-      "size": 141894
+      "sha256": "ae7d40c29e4df5d673dbefbcbbedf66f6eea3c14ea2972c77c9522cb95eb33d4",
+      "size": 141889
     },
     {
       "path": "packages/steam_dlc/pages/deadlock/style.css",
@@ -217,8 +217,8 @@
     },
     {
       "path": "packages/steam_dlc/pages/dota2/entry.js",
-      "sha256": "ef2eefbff2ddde8529846882f7c14ea1d0607e2076d91270949f19c541161a2b",
-      "size": 179646
+      "sha256": "0f5788ebeb0e7c795c74d23e6c59b21406c8b58ee38c13c182a6c29476f1e495",
+      "size": 179641
     },
     {
       "path": "packages/steam_dlc/pages/dota2/style.css",
@@ -227,8 +227,8 @@
     },
     {
       "path": "packages/steam_dlc/pages/steam/entry.js",
-      "sha256": "56f918dd5eb26c946278537b8535b26d0565b61042972b85d5e6eb80fc00592f",
-      "size": 217926
+      "sha256": "ffe72371720852e61cc48e3647ba4f751b92ee7b9316fd586063fac78ccb399b",
+      "size": 218147
     },
     {
       "path": "packages/steam_dlc/pages/steam/style.css",
@@ -267,8 +267,8 @@
     },
     {
       "path": "packages/steam_dlc/shared/steam_ids.py",
-      "sha256": "45f1cf329c94d19dcc6b8bd2ff1c9c6d659b9ae17782a9e0bc461388c2fe3b47",
-      "size": 4121
+      "sha256": "e640dcd1203f5eb4b6e045232d2079ad2a8149d8d585611452c6acd56f6a7e09",
+      "size": 4096
     },
     {
       "path": "packages/steam_dlc/steam/__init__.py",
@@ -307,18 +307,18 @@
     },
     {
       "path": "packages/steam_dlc/steam/normalize.py",
-      "sha256": "2fdf9287c411f91904bc881f9dce1514c6985b2af40711577bb111497aa3e4c5",
-      "size": 15886
+      "sha256": "c7f83b9a7f17edaa72931bfe5db41beb6dd15915015ce76827711cec5e27fdc2",
+      "size": 15998
     },
     {
       "path": "packages/steam_dlc/steam/queries.py",
-      "sha256": "44428d6195d34b5fa6977f20eee40425702fb75e7a062f18384d900a1031a905",
-      "size": 13198
+      "sha256": "553ad66e8053daef8b85eb7871cbb818aaab3467b24f814be193f28db80232b6",
+      "size": 13356
     },
     {
       "path": "packages/steam_dlc/steam/store_browse.py",
-      "sha256": "b1672114496dbdcfb5362836c77a18fff9edadbe92fb0f94cefc3ca7c2f3cdd3",
-      "size": 1650
+      "sha256": "efb400a3f6c49382f4b71c93e4fcb0f207c937c077be4d92a80636c9eb39f52f",
+      "size": 2557
     },
     {
       "path": "packages/steam_dlc/steam/wall.py",
@@ -327,8 +327,8 @@
     },
     {
       "path": "packages/steam_dlc/steam/wall_media.py",
-      "sha256": "6f69d41dfb0cef4616b5496db3de9861296760f62cc44e41a5ca0cd2e86ab09b",
-      "size": 24326
+      "sha256": "d5ffd263107442558daf0e5d21cc0a24d6846969929a5f53119561a4f17d7c6b",
+      "size": 23426
     },
     {
       "path": "packages/steam_dlc/steam/wall_view.py",
@@ -342,12 +342,12 @@
     },
     {
       "path": "packages/steam_dlc/steam/wishlist.py",
-      "sha256": "d34b9a154c810b969bf1129b4868129022987f536870d5bd776953304aa6ba16",
-      "size": 18620
+      "sha256": "94cc3e5e10f76b84cca5d85e8c2787980c35c7b6f8247f9c836f61e6d8312292",
+      "size": 16720
     },
     {
       "path": "packages/steam_dlc/yomihime.manifest.json",
-      "sha256": "340d498771ead8035853b6a55848e71bed7b4995548003c0bcead3bb56592d4d",
+      "sha256": "1292a53e1787ad7184526055d974299f1eacd8da9c2c0b1f0cfc303d3a2f25d1",
       "size": 96461
     },
     {
@@ -367,7 +367,7 @@
     }
   ],
   "package_id": "steam_dlc",
-  "payload_digest": "0439ce0873871ca1a937347d811980369bddd5dbb779c6c2e22500653ca72fc6",
+  "payload_digest": "d1e88ed1fbb34285be6afe98ac50da43efd3e51dacdf268bb9e97e2096a10cfd",
   "plugin_id": {
     "author": "yomihime",
     "name": "astrbot_plugin_yomihime_game_link_steam_dlc"

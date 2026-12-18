@@ -3,10 +3,10 @@
 from collections.abc import Mapping
 from datetime import datetime
 from math import isfinite
-from urllib.parse import urlsplit
 
 from ..shared.contracts import RecentMatch
-from ..shared.steam_ids import account_id32, parse_dota_account
+from ..shared.steam_ids import account_id32
+from .normalize import profile_url_for
 
 VERSION = 2
 
@@ -218,14 +218,9 @@ def valid_projection(operation, value, target, limit, match_id):
             ):
                 return False
             url = profile["profile_url"]
-            if url is not None:
-                parsed = urlsplit(url)
-                if parsed.hostname in ("steamcommunity.com", "www.opendota.com"):
-                    if parse_dota_account(parsed.path.rsplit("/", 1)[-1]) != target:
-                        return False
+            return url is None or profile_url_for(url, target) == url
         except (TypeError, ValueError):
             return False
-        return True
     if operation == "match":
         player_fields = {
             "account_id32": _optional(_identifier),

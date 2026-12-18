@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from unicodedata import category
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .. import _api_v2 as ygl
 from .._api_v2 import cards
@@ -31,7 +30,7 @@ def _rate(value):
     return "未知" if value is None else f"{value:.2f}%"
 
 
-def _hero(value):
+def hero_label(value):
     return HERO_NAMES.get(value, f"英雄#{value}") if value is not None else "英雄未提供"
 
 
@@ -49,20 +48,20 @@ def _camp(slot):
     )
 
 
-def _time(value, timezone_name):
+def format_time(value, zone):
     if value is None:
         return "时间未提供"
     try:
         return (
             datetime.fromtimestamp(value, UTC)
-            .astimezone(ZoneInfo(timezone_name))
+            .astimezone(zone)
             .strftime("%Y-%m-%d %H:%M:%S %Z")
         )
-    except (OverflowError, OSError, ValueError, ZoneInfoNotFoundError):
+    except (OverflowError, OSError, ValueError):
         return "时间未提供"
 
 
-def _duration(value):
+def format_duration(value):
     return "时长未提供" if value is None else f"{value // 60}分{value % 60:02d}秒"
 
 
@@ -145,7 +144,7 @@ def _group_rows(groups, key, label):
     )
 
 
-def _stats(projection, timezone_name, blocks, panels):
+def _stats(projection, zone, blocks, panels):
     stats = projection["stats"]
     _fields(
         "最近 N 场实际返回样本",
@@ -179,7 +178,7 @@ def _stats(projection, timezone_name, blocks, panels):
     _table(
         "本次样本英雄分布",
         columns,
-        _group_rows(stats["heroes"], "hero_id", _hero),
+        _group_rows(stats["heroes"], "hero_id", hero_label),
         blocks,
         panels,
     )
@@ -204,7 +203,7 @@ def _stats(projection, timezone_name, blocks, panels):
         "样本时间与连续结果",
         {
             "已知时间样本数": str(coverage["known_time_count"]),
-            "已知时间覆盖": f"{_time(coverage['oldest_start_time'], timezone_name)} 至 {_time(coverage['newest_start_time'], timezone_name)}",
+            "已知时间覆盖": f"{format_time(coverage['oldest_start_time'], zone)} 至 {format_time(coverage['newest_start_time'], zone)}",
             "返回顺序": "全部时间严格从新到旧"
             if coverage["chronology_confirmed"]
             else "无法确认完整先后，不推算时间线",
@@ -230,15 +229,15 @@ def _items(slots):
     )
 
 
-def _match(projection, timezone_name, blocks, panels):
+def _match(projection, zone, blocks, panels):
     match = projection["match"]
     _fields(
         "比赛概况",
         {
             "比赛 ID": match["match_id"],
-            "开始时间": _time(match["start_time"], timezone_name),
+            "开始时间": format_time(match["start_time"], zone),
             "模式": mode_label(match["game_mode"]),
-            "时长": _duration(match["duration"]),
+            "时长": format_duration(match["duration"]),
             "阵营结果": "天辉胜利"
             if match["radiant_win"] is True
             else "夜魇胜利"
@@ -270,7 +269,7 @@ def _match(projection, timezone_name, blocks, panels):
                 {
                     "账号": focus["account_id32"],
                     "昵称": _literal(player.get("name") or "未提供"),
-                    "英雄 / 阵营": f"{_hero(player['hero_id'])} / {_camp(player['player_slot'])}",
+                    "英雄 / 阵营": f"{hero_label(player['hero_id'])} / {_camp(player['player_slot'])}",
                     "胜负": _outcome(player["outcome"]),
                     "击杀 / 死亡 / 助攻": _kda(player),
                     "等级": _value(player.get("level")),
@@ -315,7 +314,7 @@ def _match(projection, timezone_name, blocks, panels):
         (
             (
                 f"{p['account_id32'] or '匿名/未公开'} / {_literal(p.get('name') or '未提供')}",
-                _hero(p["hero_id"]),
+                hero_label(p["hero_id"]),
                 _camp(p["player_slot"]),
                 _outcome(p["outcome"]),
                 _kda(p),
@@ -333,7 +332,7 @@ def _match(projection, timezone_name, blocks, panels):
     _source(projection, "比赛详情", blocks, panels)
 
 
-def report_result(operation, projection, default_target, timezone_name):
+def report_result(operation, projection, default_target, zone):
     title = (
         "Dota 2 近期样本统计"
         if operation == "stats"
@@ -344,7 +343,7 @@ def report_result(operation, projection, default_target, timezone_name):
     blocks: list = []
     panels: list = []
     if operation == "stats":
-        _stats(projection, timezone_name, blocks, panels)
+        _stats(projection, zone, blocks, panels)
         stats = dict(projection["stats"])
         # Columnar groups retain every computed value within the Core's public
         # 512-node fact budget even for 20 distinct heroes AND 20 modes.
@@ -360,7 +359,7 @@ def report_result(operation, projection, default_target, timezone_name):
             }
         facts = {"account_id32": projection["account_id32"], "stats": stats}
     else:
-        _match(projection, timezone_name, blocks, panels)
+        _match(projection, zone, blocks, panels)
         match = dict(projection["match"])
         core_fields = (
             "account_id32",

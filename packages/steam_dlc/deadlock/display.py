@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .. import _api_v2 as ygl
 from .._api_v2 import cards
-from .normalize import literal
+from .normalize import has_rank_data, literal
 
 
 def label_for(item):
@@ -51,8 +51,8 @@ def result(operation, projection, default_target, avatar=None):
             "未定级 / 无近期已收录段位"
             if rank["badge"] == 0
             else "段位未知"
-            if rank["badge"] is None
-            else f"段位 {rank['tier']} · 分段 {rank['subrank']} · 段位标识 {rank['badge']}"
+            if not has_rank_data(rank)
+            else f"段位 {value(rank['tier'])} · 分段 {value(rank['subrank'])} · 段位标识 {value(rank['badge'])}"
         )
         lines += [
             f"账号：{p['account_id32']} · {p['name'] or '昵称未收录'}",
@@ -140,9 +140,13 @@ def result(operation, projection, default_target, avatar=None):
         facts["match"] = {k: v for k, v in m.items() if k != "players"}
         # All player DTOs stay available in the display projection; facts are bounded.
         facts["focus"] = projection.get("focus")
+    partial = projection.get("rank_unavailable", False)
     return ygl.CapabilityResult(
         result_id="steam-dlc-deadlock-" + operation,
-        status=ygl.ResultStatus.SUCCESS,
+        status=ygl.ResultStatus.PARTIAL_SUCCESS
+        if partial
+        else ygl.ResultStatus.SUCCESS,
+        warnings=("未能取得段位数据，仅展示玩家资料。",) if partial else (),
         document=ygl.DisplayDocument(
             title,
             "Deadlock API",

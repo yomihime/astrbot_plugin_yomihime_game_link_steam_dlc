@@ -187,6 +187,34 @@ class TestDotaModule(unittest.IsolatedAsyncioTestCase):
             any("胜利" in block.text for block in result.document.ordered_blocks)
         )
 
+    async def test_missing_timezone_data_or_settings_uses_utc_but_denial_propagates(
+        self,
+    ):
+        self.scope.http = Http(self._recent_payload())
+
+        async def recent():
+            return await self.handlers["recent"].invoke(
+                invocation(InvocationOrigin.LLM_TOOL, "recent"),
+                {"account": "123", "limit": 1},
+            )
+
+        settings = self.module._services.config
+        for failure in (
+            patch.object(settings, "current", side_effect=ServiceUnavailable()),
+            patch.object(
+                dota_module, "ZoneInfo", side_effect=dota_module.ZoneInfoNotFoundError
+            ),
+        ):
+            with failure:
+                result = await recent()
+            self.assertEqual(result.status, ResultStatus.SUCCESS)
+            self.assertIn(
+                "1970-01-01 00:00:00 UTC", str(result.document.ordered_blocks)
+            )
+        with patch.object(settings, "current", side_effect=AccessDenied()):
+            denied = await recent()
+        self.assertEqual(denied.error.code, ErrorCode.MODULE_UNAVAILABLE)
+
     async def test_cache_hit_accepts_deep_frozen_mapping_and_tuples(self):
         row = MappingProxyType(
             {
@@ -275,9 +303,11 @@ class TestDotaModule(unittest.IsolatedAsyncioTestCase):
                 },
             }
         )
-        profile = await self.handlers["profile"].invoke(
-            invocation(InvocationOrigin.LLM_TOOL, "profile"), {"account": "123"}
-        )
+        with patch.object(self.module._services.config, "current") as settings:
+            profile = await self.handlers["profile"].invoke(
+                invocation(InvocationOrigin.LLM_TOOL, "profile"), {"account": "123"}
+            )
+        settings.assert_not_called()
         self.assertEqual(profile.status, ResultStatus.SUCCESS)
         self.assertEqual(profile.model_facts.facts["profile"]["account_id32"], "123")
         self.assertEqual(self.http.requests[0].path, "/api/players/123")

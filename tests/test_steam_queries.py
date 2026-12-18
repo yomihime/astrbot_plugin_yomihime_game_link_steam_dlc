@@ -589,6 +589,39 @@ class QueryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(repaired.model_facts.facts["data"]["app_id"], "620")
         self.assertEqual(repaired.model_facts.facts["cache"]["status"], "rejected")
 
+    async def test_optional_source_failure_keeps_text_but_authority_denial_stops_query(
+        self,
+    ):
+        original = self.scopes.http.fetch
+
+        async def fetch(request):
+            if request.path.startswith("/app/") or request.source_id == "steam_avatar":
+                raise error
+            return await original(request)
+
+        self.scopes.http.fetch = fetch
+        for error in (
+            ygl.SourceHttpError("request_rejected"),
+            ygl.SourceHttpError("source_not_declared"),
+            ygl.AccessDenied(),
+            ygl.InvalidInvocation(),
+        ):
+            for action, params in (
+                ("app", {"app_id": "620"}),
+                ("profile", {"command": "1"}),
+            ):
+                with self.subTest(code=error.code, action=action):
+                    self.scopes.cache.rows.clear()
+                    result = await self.call(action, params)
+                    if isinstance(error, ygl.SourceHttpError):
+                        self.assertIsNotNone(result.document)
+                        self.assertIsNotNone(result.model_facts)
+                    else:
+                        self.assertEqual(
+                            result.error.code, ygl.ErrorCode.MODULE_UNAVAILABLE
+                        )
+                        self.assertIsNone(result.model_facts)
+
     async def test_optional_reviews_and_image_failure_preserve_text(self):
         original = self.scopes.http.fetch
 
@@ -613,6 +646,24 @@ class QueryTests(unittest.IsolatedAsyncioTestCase):
                 for block in result.document.card.blocks
             )
         )
+
+    async def test_empty_html_attributes_and_unavailable_images_keep_text(self):
+        original = self.scopes.http.fetch
+
+        async def fetch(request):
+            if request.path.startswith("/app/"):
+                return response("<a href class></a>" + REVIEW_HTML, "text/html")
+            if request.source_id == "steam_avatar":
+                raise ygl.ServiceUnavailable()
+            return await original(request)
+
+        self.scopes.http.fetch = fetch
+        result = await self.call("app", {"app_id": "620"})
+        self.assertEqual(result.status, ygl.ResultStatus.SUCCESS)
+        self.assertTrue(result.model_facts.facts["data"]["review_summaries"])
+        result = await self.call("profile", {"command": "1"})
+        self.assertEqual(result.status, ygl.ResultStatus.PARTIAL_SUCCESS)
+        self.assertIn("头像暂不可用", str(result.document.ordered_blocks))
 
     async def test_nested_bad_app_cache_refetches_once_then_hot_hit(self):
         await self.call("app", {"app_id": "620"})

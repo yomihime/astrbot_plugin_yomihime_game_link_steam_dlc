@@ -1,6 +1,8 @@
 # 支持与验证矩阵
 
-Steam DLC 通过 AstrBot 插件管理安装，普通发行清单要求游戏连结 Core ≥0.2.8。建议先启用 Core，再启用 DLC。Core 就绪且通过兼容性检查后，Steam DLC 会自动接入。DLC 的 AstrBot 元数据下限为 4.29.1，具体环境的验证范围请看对应版本的记录。
+Steam DLC 的宿主下限为 AstrBot 4.29.0。该版本请搭配游戏连结 Core ≥0.2.12，早期的 Core 0.2.8–0.2.11 要求 AstrBot ≥4.29.1。完整 Git 克隆安装需 Core ≥0.2.13，旧版 Core 请使用发行 ZIP。建议先启用 Core，再启用 DLC。
+
+宿主下限依据插件入口使用的注册、加载事件和插件查询接口，以及 Core 管理页的接口要求。版本声明用于安装检查，具体环境的运行验证范围以对应版本的记录为准。
 
 | 类别 | 能力/环境 | 证据边界 |
 | --- | --- | --- |
@@ -22,7 +24,9 @@ Steam DLC 通过 AstrBot 插件管理安装，普通发行清单要求游戏连�
 
 请在对应版本的发布说明和 CI 中查看使用的 AstrBot、Python、操作系统及验证结果。未列出可查证结果的项目仍按未验处理。
 
-GitHub Actions 只在新建并推送正式版本标签（如 `v0.3.4`）时运行。单个 Ubuntu 作业检查标签与发行版本、可安装源码归档以及普通 ZIP 与 Core 接入契约，并上传包含插件 ZIP 和 `SHA256SUMS` 的 `complete-dlc-candidate`。
+GitHub Actions 只在新建并推送正式版本标签（如 `v0.3.4`）时运行。单个 Ubuntu 作业检查标签与发行版本、可安装源码归档和普通 ZIP 的可重复构建，并上传包含插件 ZIP 和 `SHA256SUMS` 的 `complete-dlc-candidate`。
+
+同一作业稀疏检出 [Core 0.2.8 的合并提交](https://github.com/yomihime/astrbot_plugin_yomihime_game_link/commit/de1c0f4636d43a404dcc94a8dd8553fd2a2a4cb6)，用最低支持版本的源码离线验证清单、来源策略和模块工厂，并模拟 DLC 先于 Core 启动的场景。实际 AstrBot 安装与运行需另行验证。
 
 完整离线回归在本地运行。参照 README 的构建命令执行 Python 全量测试、Ruff、mypy 和页面测试，并用 `npm ci --prefix <Core目录>/pages/frontend --ignore-scripts` 安装匹配 Core 的前端开发依赖。页面发布前运行 `node scripts/build_pages.mjs --core-root=<Core目录> --check` 和 `python scripts/sync_page_resources.py --check`。
 

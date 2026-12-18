@@ -50,6 +50,10 @@ class BindingTargetTests(unittest.TestCase):
                 "https://steamcommunity.com/profiles/76561197960265851",
                 "76561197960265851",
             ),
+            (
+                "https://steamcommunity.com/profiles/76561197960265851/",
+                "76561197960265851",
+            ),
         ):
             with self.subTest(source=source):
                 actual = parse_steam_binding_target(source)

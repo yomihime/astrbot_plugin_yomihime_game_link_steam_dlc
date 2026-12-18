@@ -36,9 +36,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: yomihime/astrbot_plugin_yomihime_game_link
-          ref: 61558fbba49d7a494fe8cc431279f51a4dda2f5a
+          ref: de1c0f4636d43a404dcc94a8dd8553fd2a2a4cb6 # Core 0.2.8, PR #30
           path: .ci-core
           persist-credentials: false
+          sparse-checkout: |
+            core
+            extensions
+            infrastructure
+            services
+            yomihime_game_link_sdk
       - name: Verify the release package and Core contracts
         run: |
           python scripts/check_offline.py -v \
@@ -51,6 +57,7 @@ jobs:
         with:
           name: complete-dlc-candidate
           if-no-files-found: error
+          compression-level: 0 # The plugin ZIP is already compressed.
           path: |
             dist/*.zip
             dist/SHA256SUMS

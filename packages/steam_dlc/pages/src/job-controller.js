@@ -1,4 +1,11 @@
 import {primaryForm} from './template-adapter.js';
+
+// getRandomValues also works on LAN HTTP, where randomUUID is unavailable.
+function submissionKey(crypto) {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 // The Core service owns work and authorization; this view only polls and displays.
 export function mountJobForm(root, {options, active, field, parseLimit, validatePNG, say}) {
   const document = root.ownerDocument, urls = [], cleanups = [];
@@ -208,7 +215,7 @@ export function mountJobForm(root, {options, active, field, parseLimit, validate
         if (parameters.mode === 'legacy' && (parameters.limit > 200 || parameters.limit_mode === 'all')) throw problem('legacyLimit');
         busy = true; sync();
         const fingerprint = JSON.stringify(parameters);
-        if (!operation || operation.fingerprint !== fingerprint) operation = {fingerprint, key: document.defaultView.crypto.randomUUID()};
+        if (!operation || operation.fingerprint !== fingerprint) operation = {fingerprint, key: submissionKey(document.defaultView.crypto)};
         const value = await api().submit({handler_id: 'steam_wall', parameters, idempotency_key: operation.key});
         if (!current(ticket)) return;
         show(value); operation = null;

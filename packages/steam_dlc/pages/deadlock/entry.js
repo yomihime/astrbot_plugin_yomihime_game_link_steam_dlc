@@ -1354,7 +1354,7 @@ function ge(i, o) {
 		query: "route.query"
 	}[o.routeId], v = {
 		collage: "section.createCollage",
-		wishlist: "section.queryCriteria",
+		wishlist: "wishlist.filters",
 		analysis: "section.analysisCriteria",
 		query: "section.queryCriteria"
 	}[o.routeId], y = () => u(f ? "module.deadlock.summary" : "page.moduleMissing"), b = () => f ? u("module.deadlock.source") : "", x = !!(f && r.PageTemplate && r.uiText), te = `steam-dlc-${++pe}`, S, C, ne, w, re = !1, ie = () => {}, ae = [], oe = {

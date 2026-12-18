@@ -70,7 +70,7 @@ def _outcome(slot: int | None, radiant_win: object) -> Outcome:
     return "win" if radiant == radiant_win else "loss"
 
 
-def _valid_profile_url(value: object) -> str | None:
+def profile_url_for(value: object, account_id: int) -> str | None:
     text = _bounded_text(value)
     if text is None:
         return None
@@ -89,23 +89,21 @@ def _valid_profile_url(value: object) -> str | None:
     host = (parsed.hostname or "").lower()
     if parsed.query or parsed.fragment:
         return None
-    if host == "steamcommunity.com" and re.fullmatch(
-        r"/profiles/[0-9]{17}", parsed.path
-    ):
-        try:
-            account_id32(parsed.path.rsplit("/", 1)[-1])
-        except ValueError:
+    path = parsed.path.removesuffix("/")
+    try:
+        if host == "steamcommunity.com" and re.fullmatch(r"/profiles/[0-9]{17}", path):
+            url_account = account_id32(path.rsplit("/", 1)[-1])
+        elif host == "www.opendota.com" and re.fullmatch(
+            r"/players/[1-9][0-9]{0,9}", path
+        ):
+            url_account = parse_dota_account(path.rsplit("/", 1)[-1])
+        else:
             return None
-        return text
-    if host == "www.opendota.com" and re.fullmatch(
-        r"/players/[1-9][0-9]{0,9}", parsed.path
-    ):
-        try:
-            parse_dota_account(parsed.path.rsplit("/", 1)[-1])
-        except ValueError:
-            return None
-        return text
-    return None
+    except ValueError:
+        return None
+    if url_account != account_id:
+        raise ValueError("profile URL identity does not match requested account")
+    return text
 
 
 def normalize_recent(payload: object, *, limit: int = 5) -> tuple[RecentMatch, ...]:
@@ -162,18 +160,7 @@ def normalize_profile(payload: object, account: int) -> PlayerProfile:
             raise ValueError(
                 "profile Steam identity does not match requested account"
             ) from None
-    if isinstance(steam_id, str):
-        try:
-            steam_id = account_id32(steam_id)
-        except ValueError:
-            steam_id = None
-    else:
-        steam_id = None
-    profile_url = _valid_profile_url(profile.get("profileurl"))
-    if profile_url is not None:
-        url_account = parse_dota_account(urlsplit(profile_url).path.rsplit("/", 1)[-1])
-        if url_account != account_id:
-            raise ValueError("profile URL identity does not match requested account")
+    profile_url = profile_url_for(profile.get("profileurl"), account_id)
     rank_tier = _int(payload.get("rank_tier"), maximum=100)
     leaderboard_rank = _int(
         payload.get("leaderboard_rank"), minimum=1, maximum=10_000_000
@@ -181,21 +168,11 @@ def normalize_profile(payload: object, account: int) -> PlayerProfile:
     return PlayerProfile(
         account_id32=account_id,
         name=_bounded_text(profile.get("personaname"), _MAX_NAME),
-        steam_id64=str(steam_id and _steam64(profile.get("steamid")) or "") or None,
+        steam_id64=steam_id,
         rank_tier=rank_tier,
         leaderboard_rank=leaderboard_rank,
         profile_url=profile_url,
     )
-
-
-def _steam64(value: object) -> str | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        account_id32(value)
-    except ValueError:
-        return None
-    return value
 
 
 def normalize_match(payload: object, match_id: str) -> MatchSummary:

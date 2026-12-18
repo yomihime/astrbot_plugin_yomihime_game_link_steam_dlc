@@ -1,15 +1,14 @@
 """DLC consumers against the actual frozen Core; all upstream data is synthetic."""
 
-import importlib.util
 import json
 import os
-import sys
 import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import ygl_test_subject
 import yomihime_game_link_sdk as ygl
 from sl07_core.extensions.hot_update_protocol import (
     b05_manifest_bytes,
@@ -21,26 +20,10 @@ from test_cs2_provider import GAME, OTHER, PLAYER, Http, full_match, profile, su
 from packages.steam_dlc.cs2.module import Factory, _result
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE = Path(os.environ.get("YGL_CORE_ROOT", ROOT / "worktrees/game-link-dlc-support"))
-if not CORE.is_absolute():
-    CORE = ROOT / CORE
-if not CORE.is_dir() and (ROOT / ".ci-core").is_dir():
-    CORE = ROOT / ".ci-core"
+CORE = Path(ygl_test_subject.__file__).parent
 AVAILABLE = (CORE / "core/invocation.py").is_file()
 
 if AVAILABLE:
-    # Import the installed canonical SDK first. Core is loaded in its own test
-    # namespace, without changing sys.path or replacing any SDK modules/types.
-    if "ygl_test_subject" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "ygl_test_subject",
-            CORE / "__init__.py",
-            submodule_search_locations=[str(CORE)],
-        )
-        assert spec is not None and spec.loader is not None
-        package = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = package
-        spec.loader.exec_module(package)
     from ygl_test_subject.adapters.astrbot.web_public import (
         HostPublicWebValidator,
         WebPublicRejected,

@@ -1919,7 +1919,7 @@ function xe(i, o) {
 		query: "route.query"
 	}[o.routeId], v = {
 		collage: "section.createCollage",
-		wishlist: "section.queryCriteria",
+		wishlist: "wishlist.filters",
 		analysis: "section.analysisCriteria",
 		query: "section.queryCriteria"
 	}[o.routeId], y = () => u(f ? "module.dota2.summary" : "page.moduleMissing"), b = () => f ? u("module.dota2.source") : "", x = !!(f && r.PageTemplate && r.uiText), S = `steam-dlc-${++B}`, C, ee, w, T, ne = !1, re = () => {}, E = [], ie = {

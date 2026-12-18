@@ -202,7 +202,13 @@ async def load(
             data["availability"]["review_summaries"] = (
                 "available" if data["review_summaries"] else "not_provided"
             )
-        except (QueryFailure, SourceHttpError, ygl.OperationTimeout, ValueError):
+        except (
+            QueryFailure,
+            SourceHttpError,
+            ygl.OperationTimeout,
+            ygl.ServiceUnavailable,
+            ValueError,
+        ):
             warnings.append(
                 "官方商店评价摘要暂不可用；价格和详情仍来自当前地区的 appdetails。"
             )
@@ -355,5 +361,10 @@ async def image(scope, projection):
             "Steam 官方图片",
             required=False,
         )
-    except (QueryFailure, SourceHttpError, ygl.OperationTimeout):
+    except (
+        QueryFailure,
+        SourceHttpError,
+        ygl.OperationTimeout,
+        ygl.ServiceUnavailable,
+    ):
         return None

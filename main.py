@@ -30,14 +30,7 @@ class SteamDLC(Star):
         self._closed = False
         self._task = None
         self._wake = asyncio.Event()
-        self._core_instance = None
-        self._endpoint = None
-        self._supports_retire = None
-        self._lease = None
-        self._core_epoch = None
-        self._package_epoch = None
-        self._request_id = None
-        self._operation_id = None
+        self._forget()
         self._retiring = None
         self._requirements = None
         self.connection_state = "waiting_core"
@@ -52,42 +45,43 @@ class SteamDLC(Star):
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._run())
 
+    @staticmethod
+    def _active_core(metadata):
+        instance = getattr(metadata, "star_cls", None)
+        if getattr(metadata, "activated", False) and callable(
+            getattr(instance, "get_ygl_endpoint_v1", None)
+        ):
+            return instance
+        return None
+
     def _core(self):
-        # Resolve current activated instances each time; cached metadata is not authority.
-        candidates = []
         try:
-            preferred = self._context.get_registered_star(CORE_NAME)
-            if preferred is not None:
-                candidates.append(preferred)
-            get_all = getattr(self._context, "get_all_stars", None)
-            if callable(get_all):
-                candidates.extend(get_all())
+            preferred = self._active_core(self._context.get_registered_star(CORE_NAME))
         except (KeyError, ValueError):
-            return None
-        for metadata in candidates:
-            instance = getattr(metadata, "star_cls", None)
-            if getattr(metadata, "activated", False) and callable(
-                getattr(instance, "get_ygl_endpoint_v1", None)
-            ):
+            preferred = None
+        if preferred is not None:
+            return preferred
+        # During a reload the named registration may still point to the old instance.
+        get_all = getattr(self._context, "get_all_stars", None)
+        for metadata in get_all() if get_all else ():
+            if (instance := self._active_core(metadata)) is not None:
                 return instance
         return None
 
+    def _clear_operation(self):
+        self._lease = self._request_id = self._operation_id = None
+        self._package_epoch = None
+
     def _forget(self):
-        self._core_instance = self._endpoint = self._lease = None
+        self._core_instance = self._endpoint = self._core_epoch = None
         self._supports_retire = None
-        self._core_epoch = self._package_epoch = None
-        self._request_id = self._operation_id = None
+        self._clear_operation()
 
     async def _request(self, endpoint, op, **fields):
         message = {"protocol": PROTOCOL, "op": op, **fields}
         reply = await asyncio.wait_for(
             endpoint.request(self, message), self.REQUEST_TIMEOUT
         )
-        # Keep the boundary JSON-only even when an endpoint misbehaves.
-        encoded = json.dumps(reply, allow_nan=False).encode("utf-8")
-        if len(encoded) > 65536:
-            raise ValueError("oversized control reply")
-        reply = json.loads(encoded)
         if (
             type(reply) is not dict
             or reply.get("protocol") != PROTOCOL
@@ -143,11 +137,11 @@ class SteamDLC(Star):
         if self._closed:
             return self.RETRY_INTERVAL
         state = self._state(described)
-        if state != "ready":
+        if not described["ok"] or state != "ready":
             self.connection_state = state
             return self.RETRY_INTERVAL
         epoch = described.get("core_epoch")
-        if type(epoch) is not int or not 0 <= epoch <= 2**53 - 1:
+        if type(epoch) is not int or epoch < 0:
             raise ValueError("invalid Core epoch")
         contract = described.get("module_contract")
         features = described.get("features")
@@ -178,78 +172,72 @@ class SteamDLC(Star):
             return self.RETRY_INTERVAL
         if self._core_epoch is not None and epoch != self._core_epoch:
             old_lease = self._lease
-            self._lease = self._package_epoch = self._operation_id = None
-            self._request_id = None
+            self._clear_operation()
             await self._disconnect(endpoint, old_lease)
             if self._closed:
                 return self.RETRY_INTERVAL
         self._core_epoch = epoch
-        if self._lease is not None:
-            reply = await self._request(endpoint, "status", lease=self._lease)
-        else:
-            if self._request_id is None:
-                self._request_id = str(uuid.uuid4())
-            if self._operation_id is None:
-                reply = await self._request(
-                    endpoint,
-                    "connect",
-                    request_id=self._request_id,
-                    descriptor_digest=hashlib.sha256(
-                        (ROOT / "ygl-plugin.json").read_bytes()
-                    ).hexdigest(),
-                )
-                operation_id = reply.get("operation_id")
-                if not self._closed and reply["ok"] and reply["state"] == "queued":
-                    if (
-                        type(operation_id) is not str
-                        or not 0 < len(operation_id) <= 128
-                    ):
-                        raise ValueError("invalid operation identifier")
-                    self._operation_id = operation_id
-            else:
-                reply = await self._request(
-                    endpoint, "status", operation_id=self._operation_id
-                )
+        reply = await self._connect_or_poll(endpoint)
         state = self._state(reply)
-        if self._closed:
-            if state == "active":
-                lease = reply.get("lease")
-                if type(lease) is str and re.fullmatch(r"[0-9a-f]{64}", lease):
-                    await self._disconnect(endpoint, lease)
-            return self.RETRY_INTERVAL
-        if state == "active":
+        if reply["ok"] and state == "active":
             lease = reply.get("lease")
-            package_epoch = reply.get("package_epoch")
-            if type(reply.get("core_epoch")) is int and reply["core_epoch"] != epoch:
-                # A completed operation from an old Core generation is never adopted.
-                self._lease = self._package_epoch = self._operation_id = None
-                self._request_id = None
-                self.connection_state = "environment_changed"
-                if type(lease) is str and re.fullmatch(r"[0-9a-f]{64}", lease):
-                    await self._disconnect(endpoint, lease)
-                return self.POLL_INTERVAL
-            if (
-                type(lease) is not str
-                or not re.fullmatch(r"[0-9a-f]{64}", lease)
-                or type(reply.get("core_epoch")) is not int
-                or reply["core_epoch"] != epoch
-                or type(package_epoch) is not int
-                or not 0 <= package_epoch <= 2**53 - 1
-            ):
+            if type(lease) is not str or not re.fullmatch(r"[0-9a-f]{64}", lease):
                 raise ValueError("invalid active lease")
+            if self._closed:
+                await self._disconnect(endpoint, lease)
+                return self.RETRY_INTERVAL
+            if type(reply.get("core_epoch")) is not int or reply["core_epoch"] != epoch:
+                # A completed operation from an old Core generation is never adopted.
+                self._clear_operation()
+                self.connection_state = "environment_changed"
+                await self._disconnect(endpoint, lease)
+                return self.POLL_INTERVAL
             if self._core() is not core:
                 await self._disconnect(endpoint, lease)
                 self._forget()
                 return self.POLL_INTERVAL
-            self._lease, self._package_epoch = lease, package_epoch
+            self._lease = lease
+            # Core's Host smoke records this value for diagnostics only.
+            package_epoch = reply.get("package_epoch")
+            self._package_epoch = (
+                package_epoch
+                if type(package_epoch) is int and package_epoch >= 0
+                else None
+            )
             self.connection_state = "connected"
+            return self.RETRY_INTERVAL
+        if self._closed:
             return self.RETRY_INTERVAL
         self.connection_state = state
         if state not in {"queued", "preparing", "cleanup_pending"}:
-            self._lease = self._package_epoch = self._operation_id = None
-            self._request_id = None
+            self._clear_operation()
             return self.RETRY_INTERVAL
         return self.POLL_INTERVAL
+
+    async def _connect_or_poll(self, endpoint):
+        if self._lease is not None:
+            return await self._request(endpoint, "status", lease=self._lease)
+        if self._operation_id is not None:
+            return await self._request(
+                endpoint, "status", operation_id=self._operation_id
+            )
+        # Reuse the same request ID after timeouts so Core can replay the operation.
+        if self._request_id is None:
+            self._request_id = str(uuid.uuid4())
+        reply = await self._request(
+            endpoint,
+            "connect",
+            request_id=self._request_id,
+            descriptor_digest=hashlib.sha256(
+                (ROOT / "ygl-plugin.json").read_bytes()
+            ).hexdigest(),
+        )
+        if not self._closed and reply["ok"] and reply["state"] == "queued":
+            operation_id = reply.get("operation_id")
+            if type(operation_id) is not str or not 0 < len(operation_id) <= 128:
+                raise ValueError("invalid operation identifier")
+            self._operation_id = operation_id
+        return reply
 
     async def _run(self):
         while not self._closed:
@@ -257,13 +245,12 @@ class SteamDLC(Star):
             delay = self.RETRY_INTERVAL
             try:
                 delay = await self._reconcile()
-            except asyncio.CancelledError:
-                raise
             except Exception:
                 if self._closed:
                     return
-                self.connection_state = "endpoint_unavailable"
-                logger.warning("Steam DLC control endpoint unavailable; retrying.")
+                if self.connection_state != "endpoint_unavailable":
+                    self.connection_state = "endpoint_unavailable"
+                    logger.warning("Steam DLC control endpoint unavailable; retrying.")
             try:
                 await asyncio.wait_for(self._wake.wait(), delay)
             except TimeoutError:

@@ -6,7 +6,7 @@ Steam DLC 是游戏连结的 AstrBot 扩展，提供 Steam 账号绑定、商店
 
 先安装并启用[游戏连结 Core](https://github.com/yomihime/astrbot_plugin_yomihime_game_link)。在 AstrBot 插件管理中，可粘贴本插件的 [GitHub 仓库链接](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc)，或上传 [Releases](https://github.com/yomihime/astrbot_plugin_yomihime_game_link_steam_dlc/releases) 对应版本的插件 ZIP。市场收录后也可在市场安装，宿主可使用版本附件或仓库地址。从 v0.3.4 起，GitHub 源码归档自带安装清单。安装 v0.3.3 或更早版本时，请使用对应版本的插件 ZIP。如果安装器使用完整 Git clone 并保留开发文件，使用 Core ≥0.2.13，或在旧 Core 上上传同一版本 ZIP。
 
-标准安装包要求支持普通插件发行清单的 Core ≥0.2.8，启用时还会协商实际协议和功能。能管理插件依赖的宿主按依赖顺序启用。旧宿主若先安装 DLC，它会等待 Core 就绪。通过同一入口覆盖更新即可，Core 重载后 DLC 会重新接入。
+使用 AstrBot 4.29.0 时，请安装 Core ≥0.2.12。使用 AstrBot ≥4.29.1 时，标准安装包支持 Core ≥0.2.8。启用时还会协商实际协议和功能。能管理插件依赖的宿主按依赖顺序启用。旧宿主若先安装 DLC，它会等待 Core 就绪。通过同一入口覆盖更新即可，Core 重载后 DLC 会重新接入。
 
 更新前请备份配置、数据库和现有密钥。新出现的兼容问题可在游戏连结的模块管理中检查扩展状态。游戏账号绑定、凭据、查询与订阅继续按各模块的权限规则使用。
 

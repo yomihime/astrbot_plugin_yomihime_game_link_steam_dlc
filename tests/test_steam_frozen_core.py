@@ -1,21 +1,18 @@
 """Offline DLC handler -> frozen Core SQLite repository, never Host acceptance.
 
-Set YGL_CORE_ROOT to the read-only compatible Core checkout to enable this
-consumer test. SDK cache/resource/HTTP ports are synthetic; durable queue,
-request matching, revisions and results are the real frozen implementation.
+The SDK and SQLite repositories come from the same Core checkout. Cache,
+resource and HTTP ports are synthetic. Queue operations run against SQLite.
 """
 
 import importlib
-import importlib.util
 import json
-import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import ygl_test_subject
 import yomihime_game_link_sdk as ygl
 from test_steam_wall_materials import scope as material_scope
 from yomihime_game_link_sdk.jobs import JobResultPage
@@ -25,32 +22,18 @@ from packages.steam_dlc.steam.jobs import JobHandler, SteamWallJob
 from packages.steam_dlc.steam.module import SteamModule
 from packages.steam_dlc.steam.queries import QueryFailure
 
-CORE_ROOT = os.environ.get("YGL_CORE_ROOT")
+CORE_ROOT = Path(ygl_test_subject.__file__).parent
 NOW, EXPIRES = "2026-01-01T00:00:00+00:00", "2099-01-01T00:00:00+00:00"
 
 
 def frozen_module(name):
-    alias = "steam_dlc_frozen_core_test"
-    if alias not in sys.modules:
-        root = Path(CORE_ROOT).resolve()
-        spec = importlib.util.spec_from_file_location(
-            alias, root / "__init__.py", submodule_search_locations=[str(root)]
-        )
-        package = importlib.util.module_from_spec(spec)
-        sys.modules[alias] = package
-        spec.loader.exec_module(package)
-    return importlib.import_module(f"{alias}.{name}")
+    return importlib.import_module(f"ygl_test_subject.{name}")
 
 
-@unittest.skipUnless(
-    CORE_ROOT, "YGL_CORE_ROOT not provided; frozen Core consumer unrun"
-)
 class FrozenRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         database_type = frozen_module("infrastructure.sqlite.database").SQLiteDatabase
-        legacy = (
-            Path(CORE_ROOT) / "infrastructure/sqlite/repositories_jobs.py"
-        ).is_file()
+        legacy = (CORE_ROOT / "infrastructure/sqlite/repositories_jobs.py").is_file()
         prefix = (
             "infrastructure.sqlite.repositories_"
             if legacy

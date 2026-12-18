@@ -133,6 +133,10 @@ def statistics(rows):
     }
 
 
+def has_rank_data(rank):
+    return any(rank[key] is not None for key in ("badge", "tier", "subrank"))
+
+
 def profile(profiles, rank, account):
     if not isinstance(profiles, list) or not isinstance(rank, Mapping):
         raise ValueError("profile/rank schema invalid")
