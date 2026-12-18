@@ -2086,7 +2086,7 @@ function ve(i, o) {
 		query: "route.query"
 	}[o.routeId], v = {
 		collage: "section.createCollage",
-		wishlist: "section.queryCriteria",
+		wishlist: "wishlist.filters",
 		analysis: "section.analysisCriteria",
 		query: "section.queryCriteria"
 	}[o.routeId], y = () => u(f ? "module.cs2.summary" : "page.moduleMissing"), b = () => f ? u("module.cs2.source") : "", x = !!(f && r.PageTemplate && r.uiText), S = `steam-dlc-${++me}`, C, te, w, T, E = !1, D = () => {}, O = [], k = {

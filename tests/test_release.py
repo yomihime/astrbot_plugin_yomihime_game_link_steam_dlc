@@ -32,7 +32,9 @@ class ReleaseResourcesTest(unittest.TestCase):
         self.package = self.root / "packages/steam_dlc"
         originals = [ROOT / name for name in release.ROOT_FILES]
         originals += [ROOT / "packages/__init__.py"]
-        originals += list((ROOT / "packages/steam_dlc").rglob("*.py"))
+        # These tests mutate resource declarations. Keep the four real factories
+        # here and scan every implementation file in the complete archive tests.
+        originals += (ROOT / "packages/steam_dlc").glob("*/module.py")
         for path in originals:
             target = self.root / path.relative_to(ROOT)
             target.parent.mkdir(parents=True, exist_ok=True)

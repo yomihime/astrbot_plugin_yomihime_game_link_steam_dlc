@@ -59,7 +59,9 @@ export function mountWishlistForm(root, {options, active, field, say}) {
         }))); results.append(row);
       }
       if (data.state === 'empty') results.append(node('p', copy('empty')));
-      if (data.enrichment_failed) results.append(node('p', copy('enrichmentFailed')));
+      if (data.enrichment_failed && data.items.length && data.items.every(item => item.price_state === 'fetch_failed')) {
+        results.append(node('p', copy('enrichmentFailed')));
+      }
       previous.disabled = page <= 1; next.disabled = page >= pages;
     } catch (error) {if (!disposed && active() && ticket === generation) {results.replaceChildren(node('p', copy(error?.[publicKey] || 'requestFailed'))); say(copy('queryFailed'), 'error');}}
     finally {if (!disposed && ticket === generation) {pending = false; sync();}}

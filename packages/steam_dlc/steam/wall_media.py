@@ -19,8 +19,9 @@ from .._api_v2.storage import (
 from ..shared.names import resource_labels
 from .cache import mutable_json
 from .normalize import app_id, literal
-from .queries import QueryFailure, _dimensions
+from .queries import QueryFailure, _dimensions, _header
 from .store_browse import batches as browse_batches
+from .store_browse import store_items
 
 PUBLIC = CacheVisibility.PUBLIC
 VERSION = "steam-wall-materials-v1"
@@ -30,10 +31,6 @@ NEGATIVE_AGE = 300
 MAX_IMAGE_BYTES = 1_000_000
 MAX_TOTAL_BYTES = 16_000_000
 _EXPECTED = (ygl.SourceHttpError, ygl.OperationTimeout, QueryFailure)
-
-
-def _header(response, name):
-    return next((v for k, v in response.headers.items() if k.lower() == name), "")
 
 
 def _etag(value):
@@ -78,29 +75,8 @@ def material_request(assets, target, *, large=False):
 
 
 def normalize_items(raw, appids):
-    if not isinstance(raw, Mapping) or not isinstance(raw.get("response"), Mapping):
-        raise ValueError("Invalid StoreBrowse response")
-    items = raw["response"].get("store_items")
-    if not isinstance(items, (list, tuple)) or len(items) > 200:
-        raise ValueError("Invalid bounded store_items")
     result = {}
-    wanted = set(appids)
-    for item in items:
-        if not isinstance(item, Mapping):
-            continue
-        target = str(item.get("appid"))
-        if target not in wanted or target in result:
-            continue
-        if (
-            type(item.get("appid")) is not int
-            or type(item.get("id")) is not int
-            or item.get("id") != int(target)
-            or type(item.get("item_type")) is not int
-            or item["item_type"] != 0
-            or type(item.get("success")) is not int
-            or item["success"] != 1
-        ):
-            continue
+    for target, item in store_items(raw, appids).items():
         raw_type = item.get("type")
         raw_type = raw_type if type(raw_type) is int and raw_type >= 0 else None
         assets = item.get("assets")
@@ -335,7 +311,7 @@ class MaterialPreparer:
                         ygl.ErrorCode.UPSTREAM_ERROR, "Steam 元数据暂不可用。"
                     )
                 if (
-                    _header(response, "content-type").split(";")[0].lower()
+                    _header(response, "content-type").split(";")[0].strip().lower()
                     != "application/json"
                     or not isinstance(response.body, bytes)
                     or len(response.body) > 2_000_000

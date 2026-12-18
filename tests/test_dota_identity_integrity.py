@@ -1,6 +1,7 @@
 """Upstream identities must agree with the requested public identity."""
 
 import unittest
+from dataclasses import asdict
 
 from packages.steam_dlc.dota2.cache import valid_projection
 from packages.steam_dlc.dota2.normalize import normalize_match, normalize_profile
@@ -36,6 +37,12 @@ class DotaIdentityIntegrityTests(unittest.TestCase):
             {"profile": {"steamid": steam_id64_from_account(456)}},
             {"profile": {"steamid": "invalid"}},
             {"profile": {"profileurl": "https://www.opendota.com/players/456"}},
+            {"profile": {"profileurl": "https://www.opendota.com/players/456/"}},
+            {
+                "profile": {
+                    "profileurl": f"https://steamcommunity.com/profiles/{steam_id64_from_account(456)}/"
+                }
+            },
             {
                 "profile": {
                     "profileurl": "https://steamcommunity.com/profiles/"
@@ -47,6 +54,22 @@ class DotaIdentityIntegrityTests(unittest.TestCase):
         for payload in variants:
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 normalize_profile(payload, 123)
+
+    def test_trailing_slash_profiles_work_from_source_and_cache(self):
+        for url in (
+            f"https://steamcommunity.com/profiles/{steam_id64_from_account(123)}/",
+            "https://www.opendota.com/players/123/",
+        ):
+            profile = normalize_profile({"profile": {"profileurl": url}}, 123)
+            self.assertEqual(profile.profile_url, url)
+            cached = {**asdict(profile), "account_id32": "123"}
+            projection = {"account_id32": "123", "profile": cached}
+            self.assertTrue(valid_projection("profile", projection, 123, None, None))
+            for invalid in (url + "/", "https://example.com/players/123"):
+                cached["profile_url"] = invalid
+                self.assertFalse(
+                    valid_projection("profile", projection, 123, None, None)
+                )
 
     def test_optional_missing_identity_does_not_become_a_conflict(self):
         profile = normalize_profile({"profile": {"personaname": "Public player"}}, 123)

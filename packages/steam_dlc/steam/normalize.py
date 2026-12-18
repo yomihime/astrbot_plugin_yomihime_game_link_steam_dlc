@@ -153,7 +153,10 @@ def availability(data):
 
 class Node:
     def __init__(self, tag="", attrs=()):
-        self.tag, self.attrs, self.children = tag, dict(attrs), []
+        self.tag = tag
+        # HTMLParser reports attributes without a value as None.
+        self.attrs = {key: value or "" for key, value in attrs}
+        self.children = []
 
     def has(self, name):
         return name in self.attrs.get("class", "").split()
@@ -460,7 +463,7 @@ def normalize_reviews(text, target):
         raise ValueError("Store login wall")
     tree = html_tree(text)
     # A matching app link is required before accepting unstructured enrichment.
-    links = [n.attrs.get("href", "") for n in tree.walk() if n.tag == "a"]
+    links = (n.attrs.get("href", "") for n in tree.walk() if n.tag == "a")
     if not any(
         re.search(rf"/app/{re.escape(target)}(?:/|\?|$)", link) for link in links
     ):

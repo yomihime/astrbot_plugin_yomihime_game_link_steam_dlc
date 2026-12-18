@@ -43,13 +43,12 @@ def parse_steam_id(value: str) -> str:
             or parsed.username is not None
             or parsed.password is not None
             or port not in (None, 443)
-            or parsed.path.count("/") != 2
             or not parsed.path.startswith("/profiles/")
             or parsed.query
             or parsed.fragment
         ):
             raise ValueError("Expected a standard Steam community profiles URL")
-        candidate = parsed.path.removeprefix("/profiles/")
+        candidate = parsed.path.removeprefix("/profiles/").removesuffix("/")
     number = _parse_id64(candidate)
     return str(number)
 

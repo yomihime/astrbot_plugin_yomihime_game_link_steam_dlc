@@ -1047,7 +1047,7 @@ function jobFixture(options = {}) {
   return {...f, submissions, changes, created, revoked, jobs, view};
 }
 
-test('new completed page actions have fresh metadata keys while an ambiguous submission retry retains its key', async () => {
+test('LAN HTTP wall submissions reuse keys only for ambiguous retries without crypto.randomUUID', async () => {
   const requests = [];
   let fail = true;
   const f = jobFixture({jobs: {async submit(request) {
@@ -1056,6 +1056,8 @@ test('new completed page actions have fresh metadata keys while an ambiguous sub
     return clone(f.view);
   }}});
   try {
+    f.dom.reconfigure({url: 'http://192.168.1.10/'});
+    Object.defineProperty(f.dom.window.crypto, 'randomUUID', {value: undefined});
     f.input('account', '123'); await f.submit(); await settle();
     await f.submit(); await settle(); await settle();
     await f.submit(); await settle(); await settle();
@@ -1443,6 +1445,7 @@ test('wishlist page requests explicit account and twenty-item local pages withou
     }}}]}};
   }});
   try {
+    if (modern) assert.equal(f.container.querySelector('.ui-settings-main .ui-group-heading h3').textContent, '查询条件');
     await f.submit(); await settle(); assert.equal(f.calls.length, 0);
     f.input('account', '123'); await f.submit(); await settle();
     assert.equal(f.calls[0][2].page, 1); assert.match(f.text(), /第1\/2页|第1\/2/);
@@ -1450,6 +1453,33 @@ test('wishlist page requests explicit account and twenty-item local pages withou
     assert.equal(f.container.querySelector('a[target=_blank]').href, 'https://store.steampowered.com/app/123/');
     f.click('wishlist-next'); await settle(); assert.equal(f.calls[1][2].page, 2);
     f.page.update({...f.context, epoch: 4}); assert.doesNotMatch(f.text(), /Synthetic wishlist/);
+  } finally {f.close();}
+});
+
+test('wishlist reports a page-wide store failure only when every item failed to load', async () => {
+  const items = [
+    {app_id: '123', date_added: 100, price_state: 'fetch_failed'},
+    {app_id: '456', date_added: 90, price_state: 'priced', price: '¥ 12'},
+  ];
+  const f = fixture({moduleId: 'steam', routeId: 'wishlist', invoke: async () => ({
+    ...cacheResponse(), status: 'partial_success', document: {blocks: [{kind: 'fields', fields: {wishlist: {
+      page: 1, pages: 1, total: 2, region: 'CN', fetched_at: '2026-01-01T00:00:00Z',
+      state: 'available', enrichment_failed: true, items,
+    }}}]},
+  })});
+  try {
+    f.input('account', '123'); await f.submit(); await settle();
+    const rows = f.container.querySelectorAll('.steam-dlc-public-result article');
+    assert.match(rows[0].textContent, /商店补全失败/);
+    assert.match(rows[1].textContent, /¥ 12/);
+    assert.doesNotMatch(f.text(), /当前页商店补全失败/);
+    items[1] = {app_id: '456', date_added: 90, price_state: 'no_local_price'};
+    await f.submit(); await settle();
+    assert.match(f.text(), /本地区未提供价格/);
+    assert.doesNotMatch(f.text(), /当前页商店补全失败/);
+    items[1].price_state = 'fetch_failed';
+    await f.submit(); await settle();
+    assert.match(f.text(), /当前页商店补全失败/);
   } finally {f.close();}
 });
 

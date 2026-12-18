@@ -240,6 +240,56 @@ class WishlistTests(unittest.IsolatedAsyncioTestCase):
             all(item["price_state"] == "fetch_failed" for item in data["items"])
         )
 
+    async def test_invalid_store_envelope_preserves_cached_prices_and_can_recover(self):
+        params = {"account": "1"}
+        self.raw["response"]["items"] = [{"appid": 1, "date_added": 1}]
+        await self.handler.invoke(self.context, params)
+        self.raw["response"]["items"].append({"appid": 2, "date_added": 2})
+        original = self.scope.http.fetch.side_effect
+
+        async def broken_store(request):
+            if request.source_id == "steam_browse":
+                return ygl.HttpResponse(
+                    200, {"Content-Type": "application/json"}, b'{"response": null}'
+                )
+            return await original(request)
+
+        self.scope.http.fetch.side_effect = broken_store
+        response = await self.handler.invoke(self.context, params)
+        self.assertEqual(response.status, ygl.ResultStatus.PARTIAL_SUCCESS)
+        missing, cached = response.model_facts.facts["items"]
+        self.assertEqual(missing["price_state"], "fetch_failed")
+        self.assertEqual(cached["price"], "¥ 12")
+        text = response.document.ordered_blocks[0].text
+        self.assertEqual(text.count("该条目暂未取得商店信息"), 1)
+        self.assertIn("¥ 12", text)
+        self.assertEqual(len(self.scope.cache.puts), 1)
+        self.scope.http.fetch.side_effect = original
+        recovered = await self.handler.invoke(self.context, params)
+        self.assertEqual(recovered.status, ygl.ResultStatus.SUCCESS)
+        self.assertEqual(recovered.model_facts.facts["items"][0]["price"], "¥ 12")
+
+    async def test_rate_limit_keeps_prices_from_first_batch(self):
+        self.raw["response"]["items"] = [
+            {"appid": 4294967000 + i, "date_added": i} for i in range(20)
+        ]
+        original = self.scope.http.fetch.side_effect
+
+        async def limited(request):
+            if request.source_id == "steam_browse" and self.scope.cache.puts:
+                raise ygl.SourceHttpError("rate_limited")
+            return await original(request)
+
+        self.scope.http.fetch.side_effect = limited
+        response = await self.handler.invoke(
+            self.context, {"account": "1", "language": "a" * 24}
+        )
+        self.assertEqual(response.status, ygl.ResultStatus.PARTIAL_SUCCESS)
+        data = response.document.ordered_blocks[1].fields["wishlist"]
+        self.assertEqual(data["store_requests"], 2)
+        self.assertEqual(data["items"][0]["price"], "¥ 12")
+        self.assertEqual(data["items"][-1]["price_state"], "fetch_failed")
+
     async def test_malformed_duplicates_never_claim_complete_or_empty(self):
         for items in (
             [{"appid": True, "date_added": 1}],

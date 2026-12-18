@@ -1,32 +1,12 @@
 """Exercise the DLC protocol descriptor with the paired Core state machine."""
 
 import json
-import os
 import unittest
-from pathlib import Path
 
 from sl07_core.services import source_authorizations as CORE
 from yomihime_game_link_sdk.services import HttpResponse
 
 from packages.steam_dlc.cs2.authorization import PERFECT_QR_FLOW
-
-ROOT = Path(__file__).resolve().parents[1]
-CORE_CANDIDATES = (
-    (ROOT / os.environ["YGL_CORE_ROOT"],)
-    if os.environ.get("YGL_CORE_ROOT")
-    else (ROOT / ".ci-core", ROOT / "worktrees/game-link-dlc-support")
-)
-CORE_SOURCE = next(
-    (
-        candidate / "services/source_authorizations.py"
-        for candidate in CORE_CANDIDATES
-        if (candidate / "services/source_authorizations.py").is_file()
-    ),
-    None,
-)
-if CORE_SOURCE is None:
-    raise FileNotFoundError("Paired Core source is required for authorization checks")
-# Preserve the actual Core package context for private sibling imports.
 
 PLAYER = "76561197960265851"
 

@@ -18,7 +18,7 @@ from .cache import mutable_json
 from .normalize import app_id, literal
 from .queries import QueryFailure, fetch
 from .store_browse import batches as browse_batches
-from .store_browse import input_json as browse_input_json
+from .store_browse import store_items
 
 PATH = "/IWishlistService/GetWishlist/v1/"
 PAGE_SIZE = 20
@@ -56,33 +56,10 @@ def normalize(raw):
     )
 
 
-async def _enrich(scope, rows, country, language, *, request_counter=None):
-    if not rows:
-        return [], 0, None
+async def _enrich(scope, rows, country, language):
+    """Keep cached and completed rows if a later store batch fails."""
     if len(rows) > PAGE_SIZE:
         raise ValueError("Wishlist enrichment exceeds the current page")
-    counter = request_counter if request_counter is not None else {"requests": 0}
-    by_id = {row["app_id"]: row for row in rows}
-    items, fetched_times = [], []
-    for group, _encoded in browse_batches(
-        [row["app_id"] for row in rows],
-        country,
-        language,
-        STORE_DATA_REQUEST,
-        max_items=PAGE_SIZE,
-    ):
-        enriched, _requests, fetched_at = await _enrich_batch(
-            scope, [by_id[target] for target in group], country, language, counter
-        )
-        items.extend(enriched)
-        if fetched_at is not None:
-            fetched_times.append(fetched_at)
-    return items, counter["requests"], min(fetched_times) if fetched_times else None
-
-
-async def _enrich_batch(scope, rows, country, language, request_counter):
-    if not rows:
-        return [], 0, None
     ids = [row["app_id"] for row in rows]
     key = "steam-wishlist-store-v1:" + country + ":" + language + ":"
     by_id, fetched_times = {}, []
@@ -109,38 +86,56 @@ async def _enrich_batch(scope, rows, country, language, request_counter):
         except (ygl.CacheUnavailable, ValueError):
             pass
     missing = [target for target in ids if target not in by_id]
-    if not missing:
-        return [by_id[target] for target in ids], 0, min(fetched_times)
-    encoded = browse_input_json(missing, country, language, STORE_DATA_REQUEST)
-    request_counter["requests"] += 1
-    try:
-        raw = await fetch(
-            scope,
-            "steam_browse",
-            "/IStoreBrowseService/GetItems/v1/",
-            (("input_json", encoded),),
-        )
-    except ygl.SourceHttpError as exc:
-        if exc.code in ("request_rejected", "source_not_declared"):
-            raise ygl.AccessDenied() from exc
-        raise
-    items = raw.get("response", {}).get("store_items")
-    if not isinstance(items, list) or len(items) > PAGE_SIZE:
-        raise ValueError("商店补全返回范围无效。")
-    for item in items:
-        if not isinstance(item, Mapping) or type(item.get("appid")) is not int:
-            continue
-        target = str(item["appid"])
-        if (
-            target not in missing
-            or type(item.get("id")) is not int
-            or item.get("id") != int(target)
-            or type(item.get("item_type")) is not int
-            or item.get("item_type") != 0
-            or type(item.get("success")) is not int
-            or item.get("success") != 1
-        ):
-            continue
+    requests = 0
+    for group, encoded in browse_batches(
+        missing, country, language, STORE_DATA_REQUEST, max_items=PAGE_SIZE
+    ):
+        requests += 1
+        try:
+            raw = await fetch(
+                scope,
+                "steam_browse",
+                "/IStoreBrowseService/GetItems/v1/",
+                (("input_json", encoded),),
+            )
+            enriched = _store_details(raw, group)
+        except ygl.SourceHttpError as exc:
+            if exc.code in ("request_rejected", "source_not_declared"):
+                raise ygl.AccessDenied() from exc
+            break
+        except (QueryFailure, ygl.OperationTimeout, ValueError):
+            break
+        fetched_at = datetime.now(UTC).isoformat()
+        fetched_times.append(fetched_at)
+        for target in group:
+            item = enriched.get(target)
+            if item is None:
+                by_id[target] = {
+                    "app_id": target,
+                    "name": None,
+                    "price_state": "region_or_store_unavailable",
+                    "price": None,
+                    "currency": None,
+                    "discount_percent": None,
+                    "release_state": "unknown",
+                }
+                continue
+            by_id[target] = item
+            try:
+                await scope.cache.put(
+                    key + target,
+                    {"item": item, "fetched_at": fetched_at},
+                    ttl_seconds=300,
+                    visibility=CacheVisibility.PUBLIC,
+                )
+            except ygl.CacheUnavailable:
+                pass
+    return by_id, requests, min(fetched_times, default=None)
+
+
+def _store_details(raw, group):
+    by_id = {}
+    for target, item in store_items(raw, group, max_items=PAGE_SIZE).items():
         purchase = item.get("best_purchase_option") or {}
         release = item.get("release") or {}
         if not isinstance(purchase, Mapping) or not isinstance(release, Mapping):
@@ -176,34 +171,7 @@ async def _enrich_batch(scope, rows, country, language, request_counter):
             and release["steam_release_date"] > 0
             else "unknown",
         }
-    enriched = [
-        by_id.get(
-            target,
-            {
-                "app_id": target,
-                "name": None,
-                "price_state": "region_or_store_unavailable",
-                "price": None,
-                "currency": None,
-                "discount_percent": None,
-                "release_state": "unknown",
-            },
-        )
-        for target in missing
-    ]
-    fetched_at = datetime.now(UTC).isoformat()
-    for item in enriched:
-        by_id[item["app_id"]] = item
-        try:
-            await scope.cache.put(
-                key + item["app_id"],
-                {"item": item, "fetched_at": fetched_at},
-                ttl_seconds=300,
-                visibility=CacheVisibility.PUBLIC,
-            )
-        except ygl.CacheUnavailable:
-            pass
-    return [by_id[target] for target in ids], 1, min([fetched_at, *fetched_times])
+    return by_id
 
 
 def _valid_enrichment(item, target):
@@ -322,32 +290,12 @@ class WishlistHandler:
             if page > pages:
                 raise ValueError(f"页码超出当前愿望单范围1..{pages}。")
             current = rows[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
-            store_requests, enrichment_failed, store_fetched_at = 0, False, None
-            request_counter = {"requests": 0}
-            try:
-                metadata, store_requests, store_fetched_at = await _enrich(
-                    scope, current, country, language, request_counter=request_counter
-                )
-                by_id = {row["app_id"]: row for row in metadata}
-            except (
-                QueryFailure,
-                ygl.SourceHttpError,
-                ygl.OperationTimeout,
-                ValueError,
-            ):
-                by_id, enrichment_failed = {}, True
-                store_requests = request_counter["requests"]
+            by_id, store_requests, store_fetched_at = await _enrich(
+                scope, current, country, language
+            )
+            enrichment_failed = len(by_id) < len(current)
             current = [
-                dict(
-                    row,
-                    **{
-                        key: value
-                        for key, value in by_id.get(
-                            row["app_id"], {"price_state": "fetch_failed"}
-                        ).items()
-                        if key != "app_id"
-                    },
-                )
+                {**row, **by_id.get(row["app_id"], {"price_state": "fetch_failed"})}
                 for row in current
             ]
             sampled = datetime.now(UTC).isoformat()
@@ -378,7 +326,7 @@ class WishlistHandler:
                 "no_local_price": "本地区未提供价格",
                 "region_or_store_unavailable": "商店或地区不可用",
                 "region_locked": "来源明确标记地区受限",
-                "fetch_failed": "商店补全失败",
+                "fetch_failed": "该条目暂未取得商店信息",
             }
             for row in current:
                 added = datetime.fromtimestamp(row["date_added"], UTC).isoformat()

@@ -1,16 +1,15 @@
 """REQ-05 consumer checks against the actual, read-only paired Core scanner."""
 
 import asyncio
-import importlib.util
 import json
-import os
-import sys
 import unittest
 from collections.abc import Mapping
-from pathlib import Path
 from types import SimpleNamespace
 
 from test_dota_analysis import detailed
+from ygl_test_subject.core.contracts.validation_boundary import validate_contract
+from ygl_test_subject.core.public_result import public_fact_strings
+from ygl_test_subject.services.analysis import CommandAnalysisService
 
 from packages.steam_dlc.dota2.analysis import (
     analysis_result,
@@ -20,35 +19,6 @@ from packages.steam_dlc.dota2.analysis import (
     select_focus,
     valid_cached_analysis,
 )
-
-ROOT = Path(__file__).resolve().parents[1]
-CANDIDATES = (
-    (ROOT / os.environ["YGL_CORE_ROOT"],)
-    if os.environ.get("YGL_CORE_ROOT")
-    else (ROOT / ".ci-core", ROOT / "worktrees/game-link-dlc-support")
-)
-CORE_ROOT = next(
-    (p for p in CANDIDATES if (p / "core/public_result.py").is_file()), None
-)
-if CORE_ROOT is None:
-    raise FileNotFoundError(
-        "Paired frozen Core source required for Dota consumer checks"
-    )
-SPEC = importlib.util.spec_from_file_location(
-    "dlc_dota_frozen_core",
-    CORE_ROOT / "__init__.py",
-    submodule_search_locations=[str(CORE_ROOT)],
-)
-assert SPEC is not None and SPEC.loader is not None
-CORE = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = CORE
-SPEC.loader.exec_module(CORE)
-
-from dlc_dota_frozen_core.core.contracts.validation_boundary import (  # noqa: E402
-    validate_contract,
-)
-from dlc_dota_frozen_core.core.public_result import public_fact_strings  # noqa: E402
-from dlc_dota_frozen_core.services.analysis import CommandAnalysisService  # noqa: E402
 
 
 def maximum_parsed():

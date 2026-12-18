@@ -163,7 +163,9 @@ def _profile(candidate, account):
         "semantics",
     }:
         return False
-    if not all(_optional_number(rank[k]) for k in ("badge", "tier", "subrank")):
+    if not norm.has_rank_data(rank) or not all(
+        _optional_number(rank[k]) for k in ("badge", "tier", "subrank")
+    ):
         return False
     if rank["last_match_id"] is not None and not _id(rank["last_match_id"]):
         return False

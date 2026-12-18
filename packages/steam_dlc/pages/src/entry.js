@@ -51,7 +51,7 @@ export function mount(container, options) {
   const home = options.routeId === 'home';
   const hasCredentials = settings && ['steam', 'dota2', 'cs2'].includes(moduleId);
   const workspaceKey = {collage: 'route.collage', wishlist: 'workspace.wishlist', analysis: 'workspace.analysis', query: 'route.query'}[options.routeId];
-  const criteriaKey = {collage: 'section.createCollage', wishlist: 'section.queryCriteria', analysis: 'section.analysisCriteria', query: 'section.queryCriteria'}[options.routeId];
+  const criteriaKey = {collage: 'section.createCollage', wishlist: 'wishlist.filters', analysis: 'section.analysisCriteria', query: 'section.queryCriteria'}[options.routeId];
   const summary = () => module ? t('module.' + moduleId + '.summary') : t('page.moduleMissing');
   const source = () => module ? t('module.' + moduleId + '.source') : '';
   const modern = Boolean(module && ui.PageTemplate && ui.uiText);

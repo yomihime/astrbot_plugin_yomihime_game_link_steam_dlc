@@ -137,7 +137,7 @@ class Query:
                 await avatar_asset(
                     scope, projection.get("profile", {}).get("avatar_url")
                 )
-                if operation == "profile"
+                if operation == "profile" and not projection.get("rank_unavailable")
                 else None
             )
             return result(operation, projection, default, avatar)
@@ -164,8 +164,6 @@ class Query:
                 if code is ygl.ErrorCode.RATE_LIMITED
                 else "账号受保护或来源端点不可用。"
                 if exc.status_code == 403
-                else "Deadlock 来源暂不可用。"
-                if exc.status_code == 404
                 else "Deadlock 来源暂不可用。"
             )
             if selected:
@@ -342,6 +340,22 @@ def valid_cached(candidate, kind, account, mid, limit):
     )
 
 
+async def _load_rank(scope, account):
+    """An unrecorded or malformed rank need not hide a valid Steam profile."""
+    try:
+        rank = await fetch(scope, f"/v1/players/{account}/rank")
+        return rank if isinstance(rank, Mapping) else None
+    except QueryFailure as exc:
+        if exc.code is not ygl.ErrorCode.NOT_FOUND:
+            raise
+    except SourceHttpError as exc:
+        if exc.status_code != 404 or exc.code != "upstream_error":
+            raise
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        pass
+    return None
+
+
 async def load(scope, operation, account, limit, mid):
     # recent/stats/last share one normalized recorded-history window, never raw responses.
     kind = "history" if operation in ("recent", "stats", "history") else operation
@@ -351,20 +365,14 @@ async def load(scope, operation, account, limit, mid):
         lookup = await scope.cache.lookup(CacheQuery(key, CacheVisibility.PUBLIC))
         if lookup.status is CacheLookupStatus.HIT and lookup.entry is not None:
             candidate = lookup.entry.payload.get("projection")
-            if (
-                isinstance(candidate, Mapping)
-                and candidate.get("schema_version") == VERSION
-                and candidate.get("source") == SOURCE
-                and isinstance(candidate.get("fetched_at"), str)
-                and candidate.get("cache_key") == key
-                and valid_cached(candidate, kind, account, mid, limit)
-            ):
+            if valid_cached(candidate, kind, account, mid, limit):
                 cached = dict(candidate)
     except CacheUnavailable:
         pass
     if cached is not None:
         projection = {**cached, "cache_hit": True}
     else:
+        rank_unavailable = False
         if kind == "history":
             payload = await fetch(scope, f"/v1/players/{account}/match-history")
             fields = {
@@ -375,8 +383,9 @@ async def load(scope, operation, account, limit, mid):
             profiles = await fetch(
                 scope, "/v1/players/steam", (("account_ids", str(account)),)
             )
-            rank = await fetch(scope, f"/v1/players/{account}/rank")
-            fields = {"profile": norm.profile(profiles, rank, account)}
+            rank = await _load_rank(scope, account)
+            fields = {"profile": norm.profile(profiles, rank or {}, account)}
+            rank_unavailable = not norm.has_rank_data(fields["profile"]["rank"])
         else:
             payload = await fetch(
                 scope, f"/v1/matches/{mid}/metadata", (("disable_steam", "true"),)
@@ -393,6 +402,8 @@ async def load(scope, operation, account, limit, mid):
             "missing_semantics": "null=unknown/not supplied; zero preserved when actually reported",
             **fields,
         }
+        if rank_unavailable:
+            return {**projection, "rank_unavailable": True}
         try:
             await scope.cache.put(
                 key,

@@ -855,7 +855,7 @@
         },
         {
           "path": "pages/steam/entry.js",
-          "sha256": "56f918dd5eb26c946278537b8535b26d0565b61042972b85d5e6eb80fc00592f"
+          "sha256": "ffe72371720852e61cc48e3647ba4f751b92ee7b9316fd586063fac78ccb399b"
         },
         {
           "path": "pages/steam/style.css",
@@ -1806,7 +1806,7 @@
         },
         {
           "path": "pages/dota2/entry.js",
-          "sha256": "ef2eefbff2ddde8529846882f7c14ea1d0607e2076d91270949f19c541161a2b"
+          "sha256": "0f5788ebeb0e7c795c74d23e6c59b21406c8b58ee38c13c182a6c29476f1e495"
         },
         {
           "path": "pages/dota2/style.css",
@@ -2503,7 +2503,7 @@
         },
         {
           "path": "pages/cs2/entry.js",
-          "sha256": "aca0c9144d818f527f5d5c66ee51a69f58fa07b09ea9043495aabe984b343129"
+          "sha256": "d05a4a3d1256c41925a9c05d0d3e0393dcbc07103c5c0d2c7037fef756dc128d"
         },
         {
           "path": "pages/cs2/style.css",
@@ -3020,7 +3020,7 @@
         },
         {
           "path": "pages/deadlock/entry.js",
-          "sha256": "526d454d99dbf1db5555e20db542d769b0e46d2312b180795a70b6c2bbd61a74"
+          "sha256": "ae7d40c29e4df5d673dbefbcbbedf66f6eea3c14ea2972c77c9522cb95eb33d4"
         },
         {
           "path": "pages/deadlock/style.css",

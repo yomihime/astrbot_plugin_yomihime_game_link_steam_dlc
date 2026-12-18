@@ -230,6 +230,49 @@ class Queries(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p["rank"]["status"], "unranked_or_unavailable")
         self.assertIsNone(p["name"])
 
+    async def test_missing_rank_retains_profile_without_caching_partial_or_hiding_limits(
+        self,
+    ):
+        async def fetch(request):
+            if request.path.endswith("/steam"):
+                return HttpResponse(200, {}, b'[{"account_id":123,"personaname":"A"}]')
+            if isinstance(rank, Exception):
+                raise rank
+            return rank
+
+        self.http.fetch = fetch
+        for rank in (
+            SourceHttpError("upstream_error", status_code=404),
+            HttpResponse(404, {}, b""),
+            HttpResponse(200, {}, b"null"),
+            HttpResponse(200, {}, b"{"),
+            HttpResponse(200, {}, b"{}"),
+            HttpResponse(200, {}, b'{"error":"not_found"}'),
+            HttpResponse(200, {}, b'{"badge":false,"rank":"invalid"}'),
+        ):
+            response = await self.invoke("profile_explicit", {"account": "123"})
+            self.assertEqual(response.status, ygl.ResultStatus.PARTIAL_SUCCESS)
+            self.assertTrue(response.warnings)
+            profile = response.model_facts.facts["profile"]
+            self.assertEqual(profile["name"], "A")
+            self.assertIsNone(profile["rank"]["badge"])
+            self.assertEqual(self.cache.values, {})
+        rank = SourceHttpError("rate_limited", status_code=429, retry_after_seconds=20)
+        response = await self.invoke("profile_explicit", {"account": "123"})
+        self.assertEqual(response.error.code, ygl.ErrorCode.RATE_LIMITED)
+        self.assertEqual(response.error.retry_after_seconds, 20)
+        rank = HttpResponse(403, {}, b"")
+        response = await self.invoke("profile_explicit", {"account": "123"})
+        self.assertEqual(response.status, ygl.ResultStatus.ERROR)
+        rank = HttpResponse(200, {}, b'{"badge":0}')
+        response = await self.invoke("profile_explicit", {"account": "123"})
+        self.assertEqual(response.status, ygl.ResultStatus.SUCCESS)
+        self.assertEqual(response.model_facts.facts["profile"]["rank"]["badge"], 0)
+        cached = next(iter(self.cache.values.values()))["projection"]
+        self.assertTrue(valid_cached(cached, "profile", 123, None, None))
+        cached["profile"]["rank"].update(badge=None, status="unknown")
+        self.assertFalse(valid_cached(cached, "profile", 123, None, None))
+
     async def test_avatar_rejects_other_host_and_path_before_request(self):
         for url in (
             "https://evil.example/a.jpg",
@@ -361,6 +404,23 @@ class Queries(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(r.error.code, ygl.ErrorCode.PARAMETER_ERROR)
         self.assertEqual(self.dependency_calls, [])
+
+    async def test_optional_avatar_distinguishes_core_rejection_from_cdn_failure(self):
+        async def image(request):
+            raise error
+
+        self.scope.http = SimpleNamespace(fetch=image)
+        url = "https://avatars.steamstatic.com/" + "a" * 40 + "_full.jpg"
+        for error in (AccessDenied(), InvalidInvocation()):
+            with self.assertRaises(AccessDenied):
+                await avatar_asset(self.scope, url)
+        for error in (
+            SourceHttpError("request_rejected"),
+            SourceHttpError("source_not_declared"),
+            SourceHttpError("transport_failed"),
+            SourceHttpError("upstream_error", status_code=403),
+        ):
+            self.assertIsNone(await avatar_asset(self.scope, url))
 
     async def test_controlled_avatar_uses_only_declared_source_bytes(self):
         async def image(request):

@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
-from test_dota_frozen_analysis import CORE_ROOT
+import ygl_test_subject
 from yomihime_game_link_sdk.contexts import InvocationOrigin
 from yomihime_game_link_sdk.declarations import (
     CapabilityDescriptor,
@@ -53,17 +53,7 @@ from packages.steam_dlc.dota2.subs import (
     DotaMatchProjector,
 )
 
-if "ygl_test_subject" not in sys.modules:
-    spec = importlib.util.spec_from_file_location(
-        "ygl_test_subject",
-        CORE_ROOT / "__init__.py",
-        submodule_search_locations=[str(CORE_ROOT)],
-    )
-    assert spec is not None and spec.loader is not None
-    core = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = core
-    spec.loader.exec_module(core)
-
+CORE_ROOT = Path(ygl_test_subject.__file__).parent
 fixture_spec = importlib.util.spec_from_file_location(
     "dlc_dota_gate_fixture", CORE_ROOT / "tests/fixtures/b04_runtime.py"
 )
@@ -81,7 +71,7 @@ from ygl_test_subject.core.ports import CollectionRunRequest  # noqa: E402
 from ygl_test_subject.core.registry import Registry  # noqa: E402
 from ygl_test_subject.infrastructure.sqlite.database import SQLiteDatabase  # noqa: E402
 
-if (Path(CORE_ROOT) / "infrastructure/sqlite/repositories_subscriptions.py").is_file():
+if (CORE_ROOT / "infrastructure/sqlite/repositories_subscriptions.py").is_file():
     from ygl_test_subject.infrastructure.sqlite.repositories_subscriptions import (  # noqa: E402
         SQLiteDeliveryRepository,
         SQLiteDigestWindowRepository,

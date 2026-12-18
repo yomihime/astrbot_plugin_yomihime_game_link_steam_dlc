@@ -20,8 +20,16 @@ package = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = package
 spec.loader.exec_module(package)
 api = importlib.import_module("sl07_core.yomihime_game_link_sdk")
-sys.modules["yomihime_game_link_sdk"] = api  # Existing tests assert canonical DTOs.
-sys.modules["packages.steam_dlc._api_v2"] = api
+# Core's own fixtures import ygl_test_subject. Use the same checkout and
+# SDK module identities for every DLC consumer, including nested imports.
+sys.modules["ygl_test_subject"] = package
+aliases = (
+    "yomihime_game_link_sdk",
+    "packages.steam_dlc._api_v2",
+    "ygl_test_subject.yomihime_game_link_sdk",
+)
+for alias in aliases:
+    sys.modules[alias] = api
 for name in (
     "cards",
     "contexts",
@@ -37,32 +45,5 @@ for name in (
     "version",
 ):
     module = importlib.import_module(f"sl07_core.yomihime_game_link_sdk.{name}")
-    sys.modules[f"yomihime_game_link_sdk.{name}"] = module
-    sys.modules[f"packages.steam_dlc._api_v2.{name}"] = module
-
-# Existing consumer fixtures load the same checkout under these private names.
-# Bind their SDK imports to the same graph before those fixtures load Core code.
-for namespace in (
-    "ygl_test_subject",
-    "steam_dlc_frozen_core_test",
-    "dlc_dota_frozen_core",
-):
-    sys.modules[namespace] = package
-    sys.modules[f"{namespace}.yomihime_game_link_sdk"] = api
-    for name in (
-        "cards",
-        "contexts",
-        "declarations",
-        "display",
-        "errors",
-        "host",
-        "jobs",
-        "results",
-        "services",
-        "storage",
-        "subscriptions",
-        "version",
-    ):
-        sys.modules[f"{namespace}.yomihime_game_link_sdk.{name}"] = sys.modules[
-            f"sl07_core.yomihime_game_link_sdk.{name}"
-        ]
+    for alias in aliases:
+        sys.modules[f"{alias}.{name}"] = module

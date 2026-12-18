@@ -35,7 +35,6 @@ from .._api_v2.storage import (
     CacheQuery,
     CacheVisibility,
 )
-from ..shared.hero_names import HERO_NAMES
 from ..shared.identity import parse_steam_identity
 from ..shared.output import failure, success
 from ..shared.steam_ids import parse_dota_account
@@ -48,7 +47,8 @@ from .analysis import (
     select_focus,
     valid_cached_analysis,
 )
-from .display import report_result
+from .display import format_duration, format_time, hero_label, report_result
+from .labels import mode_label, rank_label
 from .queries import CACHE_TTL, SOURCE, QueryFailure, load_projection, match_focus
 from .subs import (
     COLLECTOR_ID,
@@ -265,8 +265,12 @@ class _Query:
                     **projection,
                     "focus": match_focus(projection["match"], target),
                 }
-            timezone_name = await _timezone_name(self.owner._services)
-            return _result(self.operation, projection, default_target, timezone_name)
+            zone = (
+                UTC
+                if self.operation == "profile"
+                else await _display_zone(self.owner._services)
+            )
+            return _result(self.operation, projection, default_target, zone)
         except QueryFailure as exc:
             message = exc.message
             if selected_last:
@@ -722,22 +726,22 @@ async def _default_account(services, context) -> int:
         ) from None
 
 
-def _result(operation, projection, default_target, timezone_name):
+def _result(operation, projection, default_target, zone):
     if operation in ("stats", "last", "match"):
-        return report_result(operation, projection, default_target, timezone_name)
+        return report_result(operation, projection, default_target, zone)
     if operation == "recent":
         account = projection["account_id32"]
         label = "本次查询账号" if default_target else "账号"
         lines = [f"Dota 2 最近战绩（{label} {account}）："]
         facts = {"account_id32": account, "matches": projection["matches"][:20]}
         for row in facts["matches"]:
-            hero = _hero(row["hero_id"])
-            time_text = _format_time(row["start_time"], timezone_name)
+            hero = hero_label(row["hero_id"])
+            time_text = format_time(row["start_time"], zone)
             lines.append(
-                f"{time_text} | 比赛 {row['match_id']} | {hero} | {_mode(row['game_mode'])} | "
+                f"{time_text} | 比赛 {row['match_id']} | {hero} | {mode_label(row['game_mode'])} | "
                 f"{_outcome_label(row['outcome'])} | {row['kills'] if row['kills'] is not None else '?'}-"
                 f"{row['deaths'] if row['deaths'] is not None else '?'}-"
-                f"{row['assists'] if row['assists'] is not None else '?'} | {_duration(row['duration'])}"
+                f"{row['assists'] if row['assists'] is not None else '?'} | {format_duration(row['duration'])}"
             )
         return success(
             "Dota 2 最近战绩",
@@ -753,8 +757,6 @@ def _result(operation, projection, default_target, timezone_name):
         lines.append(f"昵称：{profile['name'] or '未提供'}")
         if not default_target:
             lines.append(f"SteamID64：{profile['steam_id64'] or '未提供'}")
-        from .labels import rank_label
-
         lines.append(
             f"段位：{rank_label(profile['rank_tier'])}（原始值 {profile['rank_tier'] if profile['rank_tier'] is not None else '未提供'}）"
         )
@@ -767,46 +769,21 @@ def _result(operation, projection, default_target, timezone_name):
         return success("Dota 2 玩家资料", lines, None if default_target else facts)
 
 
-async def _timezone_name(services):
+async def _display_zone(services):
+    """Use UTC when the optional display setting or local timezone data is unavailable."""
+    settings = getattr(services, "config", None)
+    if settings is None:
+        return UTC
     try:
-        config = await services.config.current()
-    except (InvalidInvocation, AccessDenied, OperationTimeout, ServiceUnavailable):
-        raise
-    except Exception:
-        return "Asia/Shanghai"
+        config = await settings.current()
+    except (OperationTimeout, ServiceUnavailable):
+        return UTC
     values = config.values if isinstance(config.values, Mapping) else {}
     candidate = values.get("timezone", values.get("display_timezone", "Asia/Shanghai"))
-    if not isinstance(candidate, str) or len(candidate) > 64:
-        return "Asia/Shanghai"
     try:
-        ZoneInfo(candidate)
-    except (ZoneInfoNotFoundError, ValueError):
-        return "Asia/Shanghai"
-    return candidate
-
-
-def _format_time(value, timezone_name):
-    if value is None:
-        return "时间未提供"
-    try:
-        stamp = datetime.fromtimestamp(value, tz=UTC)
-        return stamp.astimezone(ZoneInfo(timezone_name)).strftime(
-            "%Y-%m-%d %H:%M:%S %Z"
-        )
-    except (OverflowError, OSError, ValueError, ZoneInfoNotFoundError):
-        return "时间未提供"
-
-
-def _duration(value):
-    if value is None:
-        return "时长未提供"
-    return f"{value // 60}分{value % 60:02d}秒"
-
-
-def _hero(value):
-    if not isinstance(value, int) or isinstance(value, bool):
-        return "英雄未提供"
-    return HERO_NAMES.get(value, f"英雄#{value}")
+        return ZoneInfo(candidate)
+    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):
+        return UTC
 
 
 def _outcome_label(value):
@@ -819,9 +796,3 @@ def _retry_after_seconds(value):
     if not 0 <= value <= 86_400:
         return None
     return value
-
-
-def _mode(value):
-    from .labels import mode_label
-
-    return mode_label(value)

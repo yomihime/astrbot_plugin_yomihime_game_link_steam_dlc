@@ -178,6 +178,79 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             300,
         )
 
+    async def test_active_named_core_does_not_depend_on_plugin_enumeration(self):
+        endpoint = Endpoint()
+        self.context.activate(endpoint)
+        with patch.object(self.context, "get_all_stars", side_effect=AssertionError):
+            await self.dlc._reconcile()
+            await self.dlc._reconcile()
+        self.assertEqual(self.dlc.connection_state, "connected")
+
+    async def test_registry_miss_during_reload_finds_active_core(self):
+        current = self.context.activate(Endpoint())
+        with patch.object(self.context, "get_registered_star", side_effect=KeyError):
+            self.assertIs(self.dlc._core(), current)
+            self.context.current.activated = False
+            self.assertIsNone(self.dlc._core())
+
+    async def test_control_reply_uses_only_the_fields_needed_for_the_lease(self):
+        endpoint = Endpoint()
+        endpoint.epoch = 2**53
+        original = endpoint.request
+
+        async def request(caller, message):
+            reply = await original(caller, message)
+            if message["op"] == "status":
+                del reply["package_epoch"]
+                reply["details"] = "x" * 65536
+            return reply
+
+        endpoint.request = request
+        self.context.activate(endpoint)
+        await self.dlc._reconcile()
+        await self.dlc._reconcile()
+        self.assertEqual(self.dlc._lease, endpoint.lease)
+        self.assertEqual(self.dlc._core_epoch, endpoint.epoch)
+        self.assertIsNone(self.dlc._package_epoch)
+
+    async def test_package_epoch_tracks_current_lease_for_host_diagnostics(self):
+        endpoint = Endpoint()
+        self.context.activate(endpoint)
+        await self.dlc._reconcile()
+        await self.dlc._reconcile()
+        self.assertEqual(self.dlc._package_epoch, 1)
+        original = endpoint.request
+
+        async def request(caller, message):
+            reply = await original(caller, message)
+            if message["op"] == "status":
+                reply["package_epoch"] = True
+            return reply
+
+        endpoint.request = request
+        await self.dlc._reconcile()
+        self.assertEqual(self.dlc.connection_state, "connected")
+        self.assertIsNone(self.dlc._package_epoch)
+        endpoint.request = original
+        await self.dlc._reconcile()
+        self.assertEqual(self.dlc._package_epoch, 1)
+        self.context.current = None
+        await self.dlc._reconcile()
+        self.assertIsNone(self.dlc._package_epoch)
+
+    async def test_invalid_lease_is_never_used_for_status_or_disconnect(self):
+        endpoint = Endpoint()
+        endpoint.lease = "not-a-lease"
+        self.context.activate(endpoint)
+        await self.dlc._reconcile()
+        with self.assertRaisesRegex(ValueError, "invalid active lease"):
+            await self.dlc._reconcile()
+        self.assertIsNone(self.dlc._lease)
+        endpoint.lease = "a" * 64
+        await self.dlc._reconcile()
+        self.assertEqual(self.dlc._lease, endpoint.lease)
+        self.assertTrue(all("lease" not in msg for _, msg in endpoint.calls))
+
     async def test_duplicate_events_one_pending_operation_and_nonblocking_callbacks(
         self,
     ):
@@ -456,6 +529,10 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ManifestTests(unittest.IsolatedAsyncioTestCase):
+    def test_astrbot_floor_matches_core_host_api(self):
+        metadata = (ROOT / "metadata.yaml").read_text(encoding="utf-8")
+        self.assertIn('astrbot_version: ">=4.29.0"', metadata.splitlines())
+
     def test_descriptor_b05_and_source_policy_real_parsers(self):
         descriptor = parse_plugin_descriptor((ROOT / "ygl-plugin.json").read_bytes())
         self.assertEqual(descriptor["package_id"], "steam_dlc")
